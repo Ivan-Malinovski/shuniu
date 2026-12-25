@@ -13,7 +13,7 @@ The display board runs the central and the UI on the same MCU. No additional nRF
 ## Trace a keypress
 
 1. The peripheral reports a position change. `tools/make_profile.py` converts two static random identities into a local header. `work/zapp/CMakeLists.txt` copies it into the build. The central filters devices and tracks each link and key subscription in `work/zapp/src/split/bluetooth/central.c`. Address matching and stored bonds are separate concerns.
-2. Split events enter the modified ZMK application. `central.sh` adds `receiver/lily58.overlay` or a generated position-only overlay to `receiver/receiver.overlay`. For profiles, `tools/layout.py` reads the resolved Zephyr devicetree to validate bindings and generate layer names and Shunya data. The receiver resolves layers and behaviors. `receiver/usb_next.c` implements USB HID integration; `receiver/shuniu_usb.c` initializes the device. `usb_identity.py` supplies the VID/PID used by `central.sh` and host discovery.
+2. Split events enter the modified ZMK application. `central.sh` adds `receiver/lily58.overlay` or a generated position-only overlay to `receiver/receiver.overlay`. For profiles, `tools/layout.py` reads the resolved Zephyr devicetree to validate bindings and generate layer names and Shunya data. The receiver resolves layers and behaviors. `receiver/usb_next.c` implements USB HID integration; `receiver/shuniu_usb.c` initializes the device. `usb_identity.py` supplies the VID/PID used by `central.sh` and the flash watcher.
 3. Physical presses update per-side counters. A separate 64-entry nonblocking queue sends press/release events to Shunya. The panel drains it on every page; overflow or left-link loss clears simulated held keys without modifying ZMK input. Typing speed uses a separate rolling count in `receiver/views.inc`. Changing the layout also requires checking position assumptions in the split transport and layer hints in the UI.
 
 ## Trace a touch or redraw
@@ -24,7 +24,7 @@ The display board runs the central and the UI on the same MCU. No additional nRF
 
 ## Trace a host update
 
-The native companion uses `host/src/companion.rs`, `telemetry.rs`, `protocol.rs` and `usb.rs`. In the Python reference, `assistants.py` combines `host.py` metrics and Herdr status with `agent_event.py` events. `receiver_usb.py` identifies a unique device by identity, not port. `panelctl.py` opens the matching hidraw interface, checks the descriptor and takes a short exclusive lock. `receiver/control.inc` processes feature reports. The same interface supports screenshots, configuration and a bootloader request; limit access to the intended user.
+The native companion uses `host/src/companion.rs`, `telemetry.rs`, `protocol.rs` and `usb.rs`. The flash watcher uses `receiver_usb.py` to match the board by identity, not port. The Rust CLI opens the selected device for bootloader entry. `receiver/control.inc` processes feature reports. The same interface supports screenshots, configuration and a bootloader request; limit access to the intended user.
 
 ## Change checklist
 

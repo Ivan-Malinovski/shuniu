@@ -1,6 +1,6 @@
 # Linux host companion
 
-Use **one companion per desktop user**. Choose the [native Rust tray](../host/README.md#optional-desktop-app), a [foreground process](#try-it-in-a-terminal) or the [login service](#native-linux-login-service), not all three. The [Python desktop](DESKTOP.md) is a reference implementation. One-shot [CLI commands](CLI.md) work without a daemon.
+Use **one companion per desktop user**. Choose the [native Rust tray](../host/README.md#optional-desktop-app), a [foreground process](#try-it-in-a-terminal) or the [login service](#native-linux-login-service), not all three. One-shot [CLI commands](CLI.md) work without a daemon.
 
 Typing and touchpad gestures work without a companion. The local clock, date, system metrics and agent states need a host feed.
 
@@ -25,8 +25,6 @@ shuniu serve --device ID
 6. Press Ctrl+C to stop the companion.
 
 The options `--herdr`, `--agents`, `--cards` and `--now-playing` enable separate integrations.
-
-For the Python alternative, set the [USB variables](SETUP.md#private-test-receiver). Run `python3 -B assistants.py` from the repository root directory instead of the native service.
 
 ## Native Linux login service
 
@@ -86,11 +84,11 @@ The local socket checks the sender UID. USB receives aggregate counts, process-s
 
 ## Live BLE timing trial
 
-These Python commands require the [USB environment](SETUP.md#private-test-receiver). Manual timing overrides are unavailable in Adaptive mode. With firmware supporting this command, run `python3 -B panelctl.py eco` to request peripheral latency 60, or `python3 -B panelctl.py normal` for 30. Wait 10–20 seconds and check `python3 -B panelctl.py metadata` for **both** negotiated links. A request is not confirmation. The choice lasts until receiver reboot; no daemon is needed. The receiver requests a 7.5 ms interval in either mode, allowing up to 457.5 ms versus 232.5 ms between idle events. Actual current savings depend on controller behavior and workload. This does not enable ZMK deep sleep on the halves or change the display timeout.
+Manual timing overrides are unavailable in Adaptive mode. With firmware supporting this command, run `shuniu latency eco --device ID` to request peripheral latency 60, or `shuniu latency normal --device ID` for 30. Wait 10–20 seconds and check `shuniu metadata --device ID` for **both** negotiated links. A request is not confirmation. The choice lasts until receiver reboot; no daemon is needed. The receiver requests a 7.5 ms interval in either mode, allowing up to 457.5 ms versus 232.5 ms between idle events. Actual current savings depend on controller behavior and workload. This does not enable ZMK deep sleep on the halves or change the display timeout.
 
 ## Stats for Nerds
 
-Tap **Settings → Status → Stats for Nerds**, or run `python3 -B panelctl.py stats`. Swipe left through Links, Timing, Receiver, Bluetooth and Storage. Back returns to Status. The views work without the companion. Numbers update once a second from existing counters; radio samples may be up to five seconds old.
+Tap **Settings → Status → Stats for Nerds**, or run `shuniu menu links --device ID`. Swipe left through Links, Timing, Receiver, Bluetooth and Storage. Back returns to Status. The views work without the companion. Numbers update once a second from existing counters; radio samples may be up to five seconds old.
 
 - **Links:** left/right subscription, RSSI, optional millivolts, negotiated interval and latency, maximum idle spacing, notification and press counts, and whether a bond was known at connection time. An amber latency differs from the requested value. A dash means unavailable. Idle spacing is a protocol limit, not measured current draw.
 - **Receiver:** uptime, USB and touchpad status, telemetry ages, pixels and microseconds for the last display transfer and total batches. The stats screen itself contributes to these counters.
@@ -99,7 +97,7 @@ Tap **Settings → Status → Stats for Nerds**, or run `python3 -B panelctl.py 
 
 ## Battery history
 
-Tap **Settings → Battery** or open directly with `python3 -B panelctl.py battery`. Mint is left, amber is right. The chart spans approximately 48 powered hours at 30-minute resolution. Gaps indicate missing samples or reboot, not known time off. History and learned discharge rates checkpoint about every three powered hours when idle; recent unsaved history can be lost when unplugged.
+Tap **Settings → Battery** or open directly with `shuniu menu battery --device ID`. Mint is left, amber is right. The chart spans approximately 48 powered hours at 30-minute resolution. Gaps indicate missing samples or reboot, not known time off. History and learned discharge rates checkpoint about every three powered hours when idle; recent unsaved history can be lost when unplugged.
 
 Each side learns separately for negotiated BLE Skip 30 and 60. Skip 120 contributes to the chart but has no calibrated ETA. A usable segment needs at least six connected hours and a confirmed drop of five percentage points. ETA extrapolates observed drain under similar usage; it is not a fuel gauge. `RISING` means a possible charge, not confirmation of charger state. `TRACKED` counts the continuous observation window, `ACTIVE` counts minutes with keypresses, and `DAY USE` is estimated percentage points per day. Changing timing, losing a link or rebooting starts a new window. The halves can stop reporting when idle, so the latest percentage can lag. No key identities or wall-clock timestamps are stored.
 

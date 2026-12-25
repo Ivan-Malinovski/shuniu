@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 bash -n watch-flash.sh
 bash -n central.sh
-SHUNIU_USB=test SHUNIU_SERIAL=0123456789AB python3 -B -m unittest test_cli test_cards test_host test_receiver_usb test_profile test_layout test_identity test_flash
+SHUNIU_USB=test SHUNIU_SERIAL=0123456789AB python3 -B -m unittest test_cards test_receiver_usb test_profile test_layout test_identity test_flash
 out=$(mktemp -d)
 trap 'rm -f "$out"/{mt,pad,rotation,dirty,shortcut,dashboard,delivery,stats,marks,hearth,pipeline,contacts,gt}; rmdir "$out"' EXIT
 for name in mt pad rotation dirty shortcut dashboard delivery stats marks hearth pipeline contacts gt; do

@@ -18,7 +18,7 @@ Run `bash tools/release-check.sh` after bootstrap from a reviewed checkout with 
 - [ ] Fresh pairing on a spare pair and isolated BLE loss while holding a modifier with the receiver still connected. The USB unplug test does not cover this.
 - [x] Linux host suspend/resume and receiver unplug/reconnect during a touchpad drag on the desk setup.
 - [ ] Contact ID reuse, suspend during a held drag, and physical coverage of both pointer modes in all orientations.
-- [x] Verify an existing stock backup and [precision opt-in](CLI.md#precision-touchpad-rust-only-experimental) with factory and precision readback on the desk controller.
+- [x] Verify an existing stock backup and [precision opt-in](TOUCH.md) with factory and precision readback on the desk controller.
 - [ ] Create a new backup on untouched stock hardware, cold-start and test all rotations.
 - [ ] Repeat with no companion, then with the Rust service, optional agents, Now Playing and plugins.
 - [ ] Run 24–48 hours on one unmodified candidate; record interval, actual per-side skip, sleep, wake and missed-input reports. A reset begins a new run.
@@ -26,7 +26,7 @@ Run `bash tools/release-check.sh` after bootstrap from a reviewed checkout with 
 
 ## Verified locally
 
-- `bash tools/check-host.sh`: 32 Python tests including layout profiles, mocked flash and companion checks, 13 C programs and a [2,064-scene simulator gate](SIMULATOR.md) covering input delivery, geometry, touchpad, multitouch, repaint, shortcuts and dashboard state.
+- `bash tools/check-host.sh`: 19 Python tests covering layout profiles, mocked flash, USB selection and plugin examples, 13 C programs and a [2,064-scene simulator gate](SIMULATOR.md) covering input delivery, geometry, touchpad, multitouch, repaint, shortcuts and dashboard state.
 - On 2026-12-22 a fresh dependency download verified both SDK archives and all seven ESP32-S3 libraries. Tests and two builds from staged source with an empty HOME, minimal PATH and synthetic profiles passed on Linux x86-64. Both fresh-workspace builds yielded SHA-256 `0ad99c8470a2d669c5dc04c8055be83ba6fd0e0c92acec26513c226c70bde1a4`.
 - The earlier locally installed dependency tree yielded `d789c2d794934aa1ba8918218dcb19eb0274443c5ed763c402a5434d151b51af` despite matching the Zephyr version string. The cause remains open. Do not claim cross-environment reproducibility or flash smoke-test images.
 - On 2026-12-23 the candidate enumerated on Linux with the private test ID. Both paired V2 halves reconnected; both press counters and Rust companion telemetry advanced. The GT911 returned the stock 480×272 table and then 1920×1088 with filter 0 after explicit CLI commands. This covers one existing installation, not first-time pairing, recovery or a permanent USB identity.
@@ -44,7 +44,7 @@ Run `bash tools/release-check.sh` after bootstrap from a reviewed checkout with 
 - **Touch:** native lifts are queued separately from motion. Mouse button references roll back on submission failure. Test quick reuse of a contact ID, drag release, USB interruption and external navigation mid-touch.
 - **Reconnect:** configured identities select slots without rewriting bonds. The receiver discovers CCC descriptors, requests an initial position bitmap and disconnects an unsubscribed half after a setup grace period. Test stale slots, missing services, held modifiers, and typing on the healthy half during recovery.
 - **Flash selection:** simulated tests check watch-only, approval, failed builds and image replacement. Test the approved-digest workflow on a spare device before publication.
-- **Companion:** verify simultaneous `panelctl.py watch` and telemetry. Stop and restart the companion on every page, in both orientations, including from Settings and ambient mode. Check hidden pages persist and WPM does not spike on leaving Settings.
+- **Companion:** verify simultaneous `shuniu watch --device ID` and telemetry. Stop and restart the companion on every page, in both orientations, including from Settings and ambient mode. Check hidden pages persist and WPM does not spike on leaving Settings.
 - Synthetic builds check `CONFIG_HWINFO`; verify matching ROM/application serials on hardware. Include the installation runbook and all linked guides in the release commit. Record the vendored ZMK revision and dependency hashes; automate clean-checkout checks.
 
 ## Native host acceptance on Windows and macOS

@@ -1,6 +1,6 @@
 # USB identity and registration
 
-No permanent VID/PID has been allocated to Shuniu. Firmware and host use `SHUNIU_USB` via `usb_identity.py`. Set `SHUNIU_USB=test` explicitly for in-house experiments. [1209:0001](https://pid.codes/1209/0001/) is a shared, non-unique **private test ID**. Never redistribute, manufacture or sell devices with it. An explicit `vvvv:pppp` requires permission to use that pair. The validator cannot establish ownership. Do not use Zephyr's sample VID. The ESP ROM is a separate interface with its own immutable ID.
+No permanent VID/PID has been allocated to Shuniu. The firmware build and flash watcher use `SHUNIU_USB` via `usb_identity.py`. The Rust CLI discovers receivers directly. Set `SHUNIU_USB=test` explicitly for in-house experiments. [1209:0001](https://pid.codes/1209/0001/) is a shared, non-unique **private test ID**. Never redistribute, manufacture or sell devices with it. An explicit `vvvv:pppp` requires permission to use that pair. The validator cannot establish ownership. Do not use Zephyr's sample VID. The ESP ROM is a separate interface with its own immutable ID.
 
 ## Application draft — not submitted
 

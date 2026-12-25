@@ -23,7 +23,7 @@ cargo build --locked --release --no-default-features --bin shuniu
 
 This procedure does not build the tray application. If `shuniu` is not on `PATH`, use `./target/release/shuniu` in the examples.
 
-The native host detects receivers directly. Only the firmware tools and Python helpers need `SHUNIU_USB` and `SHUNIU_SERIAL`.
+The native host detects receivers directly. Only the firmware tools need `SHUNIU_USB` and `SHUNIU_SERIAL`.
 
 ## Optional desktop app
 
@@ -90,6 +90,8 @@ For [automatic startup](../docs/COMPANION.md#native-linux-login-service), use th
 **NOTE:** The Linux `--now-playing` option enables cards and reads MPRIS data. Titles can appear in screenshots. Do not start a second media publisher. In the tray, use **Plugin cards**. The host requires the release USB descriptors, not the prototype descriptors.
 
 ## CLI
+
+[Quick start and everyday controls](../docs/CLI.md) · [Automation](../docs/AUTOMATION.md)
 
 Use the binary beside the desktop executable (`.exe` on Windows). Examples assume it is on PATH. `schema` lists supported values. Commands return JSON v1; check both the exit code and `ok`. `watch` and `serve` stream JSON lines. IDs are opaque and local. Use the exact ID returned by `devices` for changes. Never guess which receiver to control.
 

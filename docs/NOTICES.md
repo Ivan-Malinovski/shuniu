@@ -18,10 +18,6 @@ The root MIT license applies to original Shuniu contributions only. Retain all u
 
 The native host builds from `host/Cargo.toml` and the locked third-party versions in `host/Cargo.lock`. Linux media metadata is queried with zbus; it does not redistribute recordings, cover art or browser content. The small source marks are drawn in code, not downloaded artwork. Service names and marks identify third parties; no affiliation is implied. Before distributing compiled host packages, review the actual platform dependency licenses and include required notices. This release is source only.
 
-## Python desktop preview
-
-The optional desktop build uses Python, psutil, the hidapi Python extension and HIDAPI, PySide6 Essentials, Shiboken and Qt. These are not relicensed under Shuniu's MIT license. The preview uses dynamically loaded libraries and PyInstaller's one-directory format. Before binary distribution inventory the actual libraries and plugins on each platform, include applicable license texts and notices, provide required corresponding sources and replacement/relinking instructions, and check signing and installer restrictions against Qt/LGPL obligations. Review the PyInstaller bootloader exception and all transitive components. The Mac bootstrap downloads uv as a build tool. No desktop binary is approved for redistribution here.
-
 ## Rust host preview
 
 `host/src/icon.rgba` is a 64×64 raster of the original Shuniu icon. The Rust host links third-party code including egui/eframe, tray-icon, sysinfo and (on macOS and Windows) HIDAPI. The dependency versions are in `host/Cargo.lock`. The source license does not relicense dependencies. Before binary redistribution, audit each target’s actual dependency graph including fonts, bundled C and runtime libraries, and ship applicable license texts and notices. Build workflow artifacts are for evaluation only.

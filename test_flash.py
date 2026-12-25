@@ -26,7 +26,9 @@ class FlashTests(unittest.TestCase):
 pathlib.Path('discovery').touch()
 if sys.argv[1] == 'boot-port': print('port')
 ''')
-        (root / 'panelctl.py').write_text("from pathlib import Path; Path('reboot').touch()")
+        self.cli = root / 'mock-cli'
+        self.cli.write_text('#!/bin/bash\necho "$@" > reboot\n')
+        self.cli.chmod(0o700)
         tool = root / 'work/venv/bin/esptool'
         tool.parent.mkdir(parents=True)
         tool.write_text('#!/bin/bash\ncat "${!#}" > written\n')
@@ -34,7 +36,7 @@ if sys.argv[1] == 'boot-port': print('port')
 
     def invoke(self, *args):
         return subprocess.run(['bash','watch-flash.sh',*args], cwd=self.root, timeout=4,
-            env=dict(os.environ,SHUNIU_USB='test',SHUNIU_SERIAL='0123456789AB'),
+            env=dict(os.environ,SHUNIU_CLI=str(self.cli),SHUNIU_USB='test',SHUNIU_SERIAL='0123456789AB'),
             capture_output=True)
 
     def test_bad_approval(self):
@@ -49,7 +51,7 @@ if sys.argv[1] == 'boot-port': print('port')
         self.assertFalse((self.root / 'reboot').exists())
 
     def test_swap_while_waiting(self):
-        (self.root / 'panelctl.py').write_text("from pathlib import Path; Path('work/central/zephyr/zmk.bin').write_bytes(b'changed')")
+        self.cli.write_text('#!/bin/bash\nprintf changed > work/central/zephyr/zmk.bin\n')
         self.assertNotEqual(self.invoke('--flash', self.digest).returncode, 0)
         self.assertEqual(self.image.read_bytes(), b'changed')
         self.assertFalse((self.root / 'written').exists())
@@ -59,4 +61,13 @@ if sys.argv[1] == 'boot-port': print('port')
         self.assertFalse((self.root / 'reboot').exists())
         result = self.invoke('--flash',self.digest)
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / 'reboot').read_text().strip(),
+                         'boot --device 48766325610c6eb0 --confirm-boot')
         self.assertEqual((self.root / 'written').read_bytes(), b'approved')
+
+    def test_manual_boot_without_cli(self):
+        self.cli.unlink()
+        result = self.invoke('--flash', self.digest)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b'BOOT + RESET', result.stdout)
+        self.assertFalse((self.root / 'reboot').exists())

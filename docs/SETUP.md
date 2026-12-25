@@ -78,6 +78,8 @@ It checks the static random address format and converts the addresses to Zephyr 
 
 **CAUTION:** The script writes the receiver image at offset zero. Do not use it for the keyboard halves.
 
+For automatic reboot, [build the Rust CLI](CLI.md). The watcher uses `SHUNIU_CLI` if set, then `host/target/release/shuniu`, then `shuniu` on PATH. Manual boot also works without the CLI.
+
 1. Check the build result, receiver identity and image checksum.
 2. Get the owner's approval for this receiver and this image.
 3. Set `APPROVED_SHA256` to the approved checksum (64 lowercase hexadecimal digits). Do not substitute a newly calculated value.
@@ -94,16 +96,18 @@ It checks the static random address format and converts the addresses to Zephyr 
 
 ## Verify and recover
 
-1. Run `python3 -B panelctl.py status`.
-2. Check for `links=3`, `subL=1` and `subR=1`.
+Run `shuniu devices` with the [Rust CLI](CLI.md). Replace `ID` with the matching receiver ID.
+
+1. Run `shuniu status --device ID`.
+2. Check for `connected` and `subscribed` set to `true` on both sides.
 3. Press keys on each half.
 4. Run the status command again.
 5. Make sure that both press counters increase.
 6. Disconnect and reconnect the USB cable.
 7. Wait for both subscriptions.
 8. Run the status command again.
-9. Check for `rememberedL=1` and `rememberedR=1`.
-10. Run `python3 -B panelctl.py metadata`.
+9. Check for `remembered: true` on each side.
+10. Run `shuniu metadata --device ID`.
 11. Check for `loaded=2` and `malformed=0`.
 
 If a half does not connect, check its power supply. Press its reset button once. If the fault continues, see [Troubleshooting](TROUBLESHOOTING.md).
@@ -115,7 +119,7 @@ If a half does not connect, check its power supply. Press its reset button once.
 - Test the keyboard and touchpad without the companion.
 - To check the clock and telemetry, [start the Rust companion](COMPANION.md#try-it-in-a-terminal).
 - Reconnect the receiver to a different USB port.
-- To restrict rotation to two angles, run `python3 -B panelctl.py rotations --allow 180 270`.
-- For Python screenshots, install Pillow in the host Python environment.
+- To restrict rotation to two angles, run `shuniu rotations 180,270 --device ID`.
+- Save a screenshot to a new file with `shuniu screenshot desk.png --device ID`.
 
 Git ignores the output in `work/` except for the modified application. For automatic startup and hooks, see [Companion](COMPANION.md).

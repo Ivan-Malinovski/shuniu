@@ -33,7 +33,7 @@ On one receiver reconnect, the left half stayed offline until a normal reset. A 
 
 ## What to test
 
-Try a modifier on one half and a letter on the other, reconnect USB, then test a drag and a two-finger scroll. Check that the pointer stops on lift. Close the companion and confirm that typing and gestures still work. [Precision touch](CLI.md#precision-touchpad-rust-only-experimental) is optional; leave it off unless the controller is recognized and the original configuration is backed up.
+Try a modifier on one half and a letter on the other, reconnect USB, then test a drag and a two-finger scroll. Check that the pointer stops on lift. Close the companion and confirm that typing and gestures still work. [Precision touch](TOUCH.md) is optional; leave it off unless the controller is recognized and the original configuration is backed up.
 
 Half sleep control needs the custom V2 peripheral protocol. Battery estimates are not a measured runtime guarantee. See [validation status](RELEASE.md) for remaining tests.
 

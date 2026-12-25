@@ -442,6 +442,11 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
     #[test]
+    fn watcher_id_contract() {
+        let board = Board::new(0x1209, 1, "0123456789ab").unwrap();
+        assert_eq!(board.id(), "48766325610c6eb0");
+    }
+    #[test]
     fn ambiguous() {
         assert!(select(vec![], None).is_err());
         let b = usb::Board::new(0x1209, 1, "0123456789AB").unwrap();

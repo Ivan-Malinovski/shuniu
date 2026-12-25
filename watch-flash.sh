@@ -24,7 +24,15 @@ fi
 boot_port() { python3 -B receiver_usb.py boot-port 2>/dev/null; }
 match() { local current; current=$(boot_port) && [[ $current == "$port" ]]; }
 if [[ -n ${1:-} ]] && python3 -B receiver_usb.py keyboard 2>/dev/null; then
-    python3 panelctl.py boot || echo "Manual boot required"
+    # Match Board::id in host/src/usb.rs. Never pick the first connected board.
+    id=$(printf '%s:%s' "${ids/ /:}" "${SHUNIU_SERIAL^^}" | sha256sum)
+    cli=${SHUNIU_CLI:-shuniu}
+    if [[ -z ${SHUNIU_CLI:-} && -x host/target/release/shuniu ]]; then
+        cli=host/target/release/shuniu
+    fi
+    if ! "$cli" boot --device "${id:0:16}" --confirm-boot; then
+        echo 'Automatic reboot unavailable. Use BOOT + RESET on the selected receiver.'
+    fi
 fi
 echo 'Waiting up to 5 minutes for the JC4827W543 bootloader...'
 limit=$((SECONDS+300))

@@ -10,11 +10,9 @@
 
 ### Python alternative
 
-Use firmware with card support. Start the [Linux companion](COMPANION.md) or enable **Plugin cards** in the [desktop application](DESKTOP.md). Use the same user account for the commands below. The Python helpers use the same v1 endpoints.
+Start the companion with cards enabled. From the same account, run:
 
 ```sh
-python3 shuniu_cards.py todos 'TODO: PRINT CASE' --ttl 120
-python3 shuniu_cards.py todos ''  # clear
 python3 examples/todos.py tasks.md
 ```
 
