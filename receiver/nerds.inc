@@ -87,8 +87,10 @@ static void timing_view(void) {
     }
   }
 }
+#include "latency_view.inc"
 static void stats_view(void) {
   stats_stamp = k_uptime_get_32();
+  if (menu == 14) { latency_view(); return; }
   if (menu == 10) { timing_view(); return; }
   if (menu == 4) { stats_links(); return; }
   if (menu == 5) { battery_view(); return; }

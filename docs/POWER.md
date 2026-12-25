@@ -107,3 +107,27 @@ On the first Settings page, tap or drag the brightness track (5–100%). Changes
 Settings → Display → Idle Display disables the ambient clock scene when switched off. The current page stays visible until Settings → Sleep turns off the backlight. To keep it on indefinitely, also select Never for screen sleep. This preference is independent of Half Power and saved under `panel/ambient1`.
 
 BLE Skip (portrait: Skip) counts connection events that may be skipped, not input milliseconds. With Adaptive enabled and accelerated testing off, `shuniu skip-test start --device ID` temporarily targets 120 after setup. `shuniu policy` reports `fixed120` when selected; verify actual per-side `latency` separately. The sleep timeout stays unchanged. `shuniu skip-test stop --device ID` restores automatic targets; a reboot or profile change also clears the override. If an established link keeps a previous value, reset the receiver to reconnect. The firmware does not save the test in flash.
+
+## Input timing (experimental)
+
+Open **Settings → Status → Stats for Nerds** and swipe past Timing. `shuniu latency-stats --device ID` reads the same data. Neither action starts Bluetooth probes. BLE Skip is not a measurement of input delay.
+
+| Metric | Starts | Ends |
+| --- | --- | --- |
+| RX | Receiver notification callback | Start of USB submission |
+| USB | Start of submission | Return from Zephyr's synchronous HID submission |
+| BLE estimate | Half queues a position bitmap | Receiver notification callback |
+
+RX and USB run on the USB-powered receiver. They sample keyboard reports issued synchronously during press handling, not delayed behaviors, releases or resynchronization replays. The screen and CLI use milliseconds. The window holds the latest 128 samples per stream, in RAM only. Small windows make P99 close to the maximum. These measurements exclude switch scanning, debounce, host processing and display response.
+
+### Wireless test
+
+1. Both halves can keep their existing firmware for RX and USB. For wireless estimates, a compatible half needs the optional `--timing` extension of `tools/power_overlay.py APP OUT`. This generates replacement sources for the matching V2 peripheral build, not a flashable image. Do not mix in other position-report extensions.
+2. Tap **START 60S** or run `shuniu latency-test start --device ID`. This resets the wireless samples. Type on each half. A dash or JSON `null` means no valid sample yet.
+3. Run `shuniu latency-stats --device ID`. Compare each estimate with its uncertainty, not just the difference between medians. Tap **STOP** or run `shuniu latency-test stop --device ID` to end early.
+
+Wireless testing is off at boot. Only an explicit test requests encrypted clock reads. Probes stop after 60 seconds. A half can append four bytes to existing notifications for up to 15 seconds after its last probe. This can temporarily increase battery use. No extra key notifications are sent. The receiver retains the results until another test, disconnect or reboot.
+
+Each clock read bounds the remote timestamp between request and response. The receiver intersects successive bounds with allowances for clock resolution and 500 ppm relative drift. It retries about every 200 ms during acquisition, then about every 1.5 seconds per synchronized side. Round trips above 50 ms and anchors older than 15 seconds are discarded. Conflicting intervals force reacquisition.
+
+`clock_bound_ms` reports the current estimated clock uncertainty during the test, even before typing. `uncertainty` is the largest estimated error among the retained samples. Presses with uncertainty above 11 ms are excluded, so sample counts may differ and results can favor periods of good connectivity. Negative estimates within uncertainty are clipped to zero. This is not a physical keypress-to-host benchmark.

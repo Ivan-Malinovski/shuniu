@@ -84,6 +84,15 @@ atomic_t power_mode = 1, power_ack[2] = {1, 1}, frames[2],
          presses_by_side[2], transfer_us, transfer_count;
 unsigned panel_latency(void) { return 30; }
 unsigned panel_mv(unsigned side) { return side == 1 ? 4020 : 3950; }
+#include "../receiver/latency.h"
+static bool timing_active;
+void lat_run(bool on) { timing_active = on; }
+unsigned lat_remaining(void) { return timing_active ? 60 : 0; }
+void lat_read(unsigned stream, struct lat_summary *out, uint16_t *error) {
+  *out = (struct lat_summary){128,12,8,18,28,44};
+  if (stream == LAT_RIGHT) out->count = 0;
+  *error = 78;
+}
 int panel_counter(unsigned index) { return 0; }
 void panel_set_latency(unsigned value) {}
 void panel_profile_changed(void) {}
@@ -356,6 +365,11 @@ static void suite(void) {
     menu_action(20); assert(menu == 1);
   }
   scroll_to(0);
+  menu = 14;
+  stats_view(); assert(!timing_active);
+  menu_action(settings_hit(PANEL_W-65,stats_y(6)+10)); assert(timing_active);
+  menu_action(26); assert(!timing_active);
+  assert(menu_step(10,true) == 14 && menu_step(14,false) == 10);
   assert(menu_step(8, true) == 8 && menu_step(4,true) == 10);
   for (turn = 0; turn < 4; turn++)
     for (prefs.theme = 0; prefs.theme < 3; prefs.theme++)
@@ -490,7 +504,7 @@ int main(int argc, char **argv) {
   }
   if (argc != 8) {
     fprintf(stderr,
-            "page(0..5) angle theme(0..2) hour tray feed menu(0..9,10=idle,11=timing)\n");
+            "page(0..5) angle theme(0..2) hour tray feed menu(0..9,10=idle,11=timing,12=latency)\n");
     return 2;
   }
   int v[7];
@@ -513,6 +527,7 @@ int main(int argc, char **argv) {
   menu = v[6];
   ambient = menu == 10;
   if (menu == 11) menu = 10;
+  if (menu == 12) menu = 14;
   if (!page_available(page, feed))
     page = 0;
   static uint8_t image[480 * 272 * 3];

@@ -43,6 +43,8 @@ static void kb_iface_ready(const struct device *dev, const bool ready)
 	k_work_submit(&status_work);
 }
 
+#include <zephyr/sys/byteorder.h>
+#include "latency.inc"
 #include "control.inc"
 #include "digitizer.inc"
 static int kb_get_report(const struct device *dev,
@@ -162,7 +164,7 @@ static int receiver_init(void)
 }
 SYS_INIT(receiver_init, APPLICATION, CONFIG_ZMK_USB_INIT_PRIORITY);
 
-struct packet { uint8_t len, data[64]; };
+struct packet { uint32_t arrival; bool timed; uint8_t len, data[64]; };
 #include "state_queue.h"
 STATE_QUEUE(reports, struct packet, 32, 3)
 static struct reports outgoing;
@@ -186,7 +188,14 @@ static void send_thread(void *a, void *b, void *c) {
             if (!more) break;
             if (!p.len) continue; // This report ID has never been used.
             memcpy(tx, p.data, p.len);
+            uint32_t start = p.timed ? k_cycle_get_32() : 0;
             int rc = hid_device_submit_report(DEVICE_DT_GET(DT_NODELABEL(hid_dev_0)), p.len, tx);
+            // kb_ops has no input_report_done callback: Zephyr waits on in_sem.
+            if (!rc && p.timed) {
+                uint32_t end = k_cycle_get_32();
+                lat_record(LAT_RX, (k_cyc_to_us_floor32(start-p.arrival)+50)/100, 0);
+                lat_record(LAT_USB, (k_cyc_to_us_floor32(end-start)+50)/100, 0);
+            }
             if (rc) {
                 k_msleep(10);
                 sync_reports();
@@ -203,7 +212,13 @@ static int enqueue(const void *src, size_t len) {
     unsigned id = p.data[0] - 1u;
     if (id >= ARRAY_SIZE(outgoing.latest)) return -EINVAL;
     k_spinlock_key_t key = k_spin_lock(&report_lock);
+    if (p.data[0] == ZMK_HID_REPORT_ID_KEYBOARD && atomic_ptr_get(&lat_owner) == k_current_get()
+        && !outgoing.pending && outgoing.count < ARRAY_SIZE(outgoing.fifo)) {
+        p.arrival = lat_start;
+        p.timed = true;
+    }
     reports_put(&outgoing, id, p);
+    outgoing.latest[id].timed = false; // never count replayed reports
     // Reconciliation may replay button state, never motion or scroll.
     if (p.data[0] == ZMK_HID_REPORT_ID_MOUSE) {
         size_t offset = offsetof(struct zmk_hid_mouse_report, body.d_x);

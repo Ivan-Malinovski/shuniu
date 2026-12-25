@@ -33,7 +33,7 @@ void panel_host(uint8_t *dst) {
   k_spin_unlock(&host_lock, key);
 }
 atomic_t clock_data, clock_stamp, tray_request, pet_request;
-static bool screen_mode, metadata, perf;
+static bool screen_mode, metadata, perf, query_latency;
 extern atomic_t link_timing[2];
 static atomic_t usb_retries;
 int panel_counter(unsigned index) {
@@ -56,6 +56,7 @@ static int control_write(const uint8_t *buf, uint16_t len) {
   query_sleep = buf[7] == 'N';
   query_power = buf[7] == 'Q';
   metadata = buf[7] == 'M';
+  query_latency = buf[7] == 'Z';
   perf = buf[7] == 'F';
   switch (buf[7]) {
   case 'i': {
@@ -90,6 +91,11 @@ static int control_write(const uint8_t *buf, uint16_t len) {
     k_spin_unlock(&host_lock, key);
     break;
   }
+  case 'z':
+    if (buf[8] > 1) return -EINVAL;
+    lat_run(buf[8] != 0);
+    break;
+  case 'Z':
   case 'F':
     screen_mode = false;
     break;
@@ -204,8 +210,8 @@ static int control_write(const uint8_t *buf, uint16_t len) {
     break;
   case 'U': {
     extern atomic_t menu_request;
-    if (buf[8] > 9) return -EINVAL;
-    atomic_set(&menu_request, 1 + buf[8]);
+    if (buf[8] > 10) return -EINVAL;
+    atomic_set(&menu_request, buf[8] == 10 ? 14 : 1 + buf[8]);
     break;
   }
   case 'S': {
@@ -277,6 +283,8 @@ static int control_read(uint8_t *buf, uint16_t len) {
       sys_put_le32(atomic_get(&timing_requests[i]), buf + 40 + 16*i);
       sys_put_le32(atomic_get(&timing_rc[i]), buf + 44 + 16*i);
     }
+  } else if (query_latency) {
+    lat_report(buf);
   } else if (perf) {
     extern atomic_t transfer_px, transfer_us, transfer_count;
     memcpy(buf + 1, "L58S3:", 6);

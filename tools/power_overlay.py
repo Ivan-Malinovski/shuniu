@@ -9,7 +9,7 @@ def replace(src, old, new):
     return src.replace(old, new)
 
 
-def generate(app, out):
+def generate(app, out, timed=False):
     src = app/'src'
     service = (src/'split/bluetooth/service.c').read_text()
     activity = (src/'activity.c').read_text()
@@ -123,6 +123,9 @@ static bool sleep_due(uint32_t now, uint32_t idle) {
     activity = replace(activity, 'int32_t current = k_uptime_get();','uint32_t current = k_uptime_get_32();')
     activity = replace(activity, 'int32_t inactive_time = current', 'uint32_t inactive_time = current')
     activity = replace(activity, 'inactive_time > MAX_SLEEP_MS', 'sleep_due(current, inactive_time)')
+    if timed:
+        from timed_half import instrument
+        service = instrument(service, replace)
     out.mkdir(parents=True, exist_ok=True)
     matrix += '''
 // A wakeup-source node is only a capability. Require runtime enablement too.
@@ -136,4 +139,6 @@ bool shuniu_matrix_can_wake(void) {
 
 
 if __name__ == '__main__':
-    generate(Path(sys.argv[1]), Path(sys.argv[2]))
+    if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--timing"):
+        sys.exit("usage: power_overlay.py APP OUT [--timing]")
+    generate(Path(sys.argv[1]), Path(sys.argv[2]), len(sys.argv) == 4)

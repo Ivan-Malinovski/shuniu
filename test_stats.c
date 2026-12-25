@@ -19,6 +19,15 @@ atomic_t link_timing[2], frames[2], presses_by_side[2], remembered[2];
 static atomic_t key_sub[2], agent_stamp, clock_stamp, skipped_batches, transfer_us, transfer_count;
 unsigned panel_latency(void) { return 60; }
 unsigned panel_mv(unsigned side) { return side == 1 ? 3900 : 0; }
+#include "receiver/latency.h"
+static bool timing_active;
+void lat_run(bool on) { timing_active = on; }
+unsigned lat_remaining(void) { return timing_active ? 60 : 0; }
+void lat_read(unsigned stream, struct lat_summary *out, uint16_t *error) {
+  *out = (struct lat_summary){128,12,8,18,28,44};
+  if (stream == LAT_RIGHT) out->count = 0;
+  *error = 78;
+}
 int panel_counter(unsigned index) { assert(index < 18); return -123; }
 static unsigned panel_links(void) { return links; }
 static int panel_signal(int side) { return side ? -105 : 127; }
@@ -105,8 +114,8 @@ int main(void) {
         key_sub[0] = 1; key_sub[1] = -101;
         link_timing[0] = link_timing[1] = 6 | (latency << 16);
         presses_by_side[0] = 1234567890;
-        for (menu = 4; menu <= 10; menu++) {
-          if (menu == 9) continue;
+        for (menu = 4; menu <= 14; menu++) {
+          if (menu == 9 || (menu > 10 && menu < 14)) continue;
           lines = values = 0;
           stats_view();
           assert(lines == (menu == 5 ? 7 : 10));

@@ -6,7 +6,30 @@
 static uint8_t frame[240 * 272];
 #include "receiver/adaptive.h"
 #include "receiver/wake.h"
+#include "receiver/latency.h"
 int main(void) {
+  assert(!lat_seconds(0,0) && lat_seconds(42,60042) == 60);
+  assert(lat_seconds(60041,60042)==1 && !lat_seconds(60042,60042));
+  assert(!lat_seconds(4294967297LL,60042));
+  struct lat_window w = {0};
+  assert(!lat_summarize(&w).count);
+  for (int i=0; i<=128; i++) lat_push(&w,i);
+  struct lat_summary stats = lat_summarize(&w);
+  assert(stats.count == 128 && stats.last == 128 && stats.median == 64);
+  assert(stats.p95 == 122 && stats.p99 == 127 && stats.worst == 128);
+  struct lat_clock c = {0}; uint32_t delay,err;
+  assert(!lat_estimate(&c,0,0,&delay,&err));
+  assert(!lat_sync(&c,0,501,0));
+  assert(lat_sync(&c,UINT32_MAX-49,50,0xfffff0));
+  assert(lat_estimate(&c,140,84,&delay,&err) && delay == 40 && err == 53);
+  assert(!lat_estimate(&c,150001,84,&delay,&err));
+  // Opposite asymmetric delays narrow the interval; slow reads cannot replace it.
+  c = (struct lat_clock){0};
+  assert(lat_sync(&c,1000,1200,4000));
+  assert(lat_sync(&c,1630,1830,4500) && c.radius < 45);
+  assert(lat_sync(&c,2000,2450,5000) && c.radius < 48);
+  assert(lat_estimate(&c,2250,5050,&delay,&err) && delay < 50);
+  assert(!lat_sync(&c,2900,3000,5500) && !c.valid);
   assert(setup_skip(true,true,false,120)==0);
   assert(setup_skip(false,true,true,120)==120);
   assert(setup_skip(false,false,true,120)==60);

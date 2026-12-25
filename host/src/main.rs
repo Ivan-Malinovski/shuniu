@@ -165,6 +165,7 @@ const READS: &[&str] = &[
     "status",
     "policy",
     "performance",
+    "latency-stats",
     "schema",
     "metadata",
     "watch",
@@ -340,6 +341,7 @@ fn execute(a: Args) -> Result<Value> {
             }
             return Err(Error(5, json!({"error":"Save not confirmed; check policy"})));
         }
+        "latency-stats" => return Ok(p::latency_stats(&b.query(b'Z')?)),
         "performance" => return Ok(p::perf(&b.query(b'F')?)),
         "metadata" => return Ok(p::metadata(&b.query(b'M')?)),
         "watch" => loop {

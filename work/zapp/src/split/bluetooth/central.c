@@ -314,11 +314,12 @@ K_WORK_DEFINE(peripheral_event_work, peripheral_event_work_callback);
 // A chord consumes one queue entry. Compare against what was actually
 // dispatched, so overflow and disconnect converge on the final bitmap.
 #include "split_queue.h"
+#include "link_clock.inc"
 static struct split_queue frames_in;
 static struct k_spinlock frame_lock;
-static void queue_frame(unsigned source, const uint8_t *keys) {
+static void queue_frame(unsigned source, const uint8_t *keys, bool timed, uint32_t arrival) {
     k_spinlock_key_t key = k_spin_lock(&frame_lock);
-    split_put(&frames_in, source, keys);
+    split_put_at(&frames_in, source, keys, timed, arrival);
     k_spin_unlock(&frame_lock, key);
     k_work_submit(&peripheral_event_work);
 }
@@ -377,7 +378,8 @@ int release_peripheral_slot(int index) {
     slot->state = PERIPHERAL_SLOT_STATE_OPEN;
     if (index < 2) { levels[index] = 255; millivolts[index] = 0; }
 
-    queue_frame(index, NULL);
+    queue_frame(index, NULL, false, 0);
+    probe_reset(index);
     if (slot_side[index] == 1) paw_push(PAW_LOST, false);
     memset(slot->position_state, 0, sizeof(slot->position_state));
 
@@ -554,6 +556,9 @@ static uint8_t peripheral_input_event_notify_cb(struct bt_conn *conn,
 static uint8_t split_central_notify_func(struct bt_conn *conn,
                                          struct bt_gatt_subscribe_params *params, const void *data,
                                          uint16_t length) {
+    uint32_t arrival = k_cycle_get_32();
+    uint32_t wireless_arrival = length == POSITION_STATE_DATA_LEN + 4 ? lat_ticks() : 0;
+    bool any_press = false;
     struct peripheral_slot *slot = peripheral_slot_for_conn(conn);
 
     if (slot == NULL) {
@@ -610,6 +615,7 @@ static uint8_t split_central_notify_func(struct bt_conn *conn,
                         if (atomic_get(&power_mode) == ADAPTIVE && atomic_get(&adaptive_latency) != 30)
                             k_sem_give(&signal_wake);
                     }
+                    any_press = true;
                     sides[idx] = slot_side[index];
                 }
             }
@@ -617,7 +623,9 @@ static uint8_t split_central_notify_func(struct bt_conn *conn,
     }
 
     hold_snapshot(side, slot->position_state);
-    queue_frame(index, slot->position_state);
+    if (any_press && length == POSITION_STATE_DATA_LEN + 4 && ((const uint8_t *)data)[16] == 0x59)
+        probe_press(index, side, wireless_arrival, (const uint8_t *)data + 17);
+    queue_frame(index, slot->position_state, any_press, arrival);
     return BT_GATT_ITER_CONTINUE;
 }
 
@@ -779,7 +787,7 @@ static uint8_t initial_keys_read(struct bt_conn *conn, uint8_t err,
         !atomic_get(&slot->received_keys) && length >= POSITION_STATE_DATA_LEN) {
         memcpy(slot->position_state, data, POSITION_STATE_DATA_LEN);
         hold_snapshot(slot_side[slot - peripherals] - 1, slot->position_state);
-        queue_frame(slot - peripherals, slot->position_state);
+        queue_frame(slot - peripherals, slot->position_state, false, 0);
     }
     return BT_GATT_ITER_STOP;
 }
@@ -889,6 +897,9 @@ static uint8_t split_central_chrc_discovery_func(struct bt_conn *conn,
             slot->discover_params.uuid = NULL;
             slot->discover_params.start_handle = attr->handle + 2;
             slot->run_behavior_handle = bt_gatt_attr_value_handle(attr);
+        } else if (!bt_uuid_cmp(chrc_uuid, BT_UUID_DECLARE_128(BT_UUID_128_ENCODE(
+                       0x7d8238b6, 0x49cb, 0x46c9, 0xa051, 0x98b164503003)))) {
+            atomic_set(&probes[slot - peripherals].handle, bt_gatt_attr_value_handle(attr));
         } else if (!bt_uuid_cmp(chrc_uuid, BT_UUID_DECLARE_128(BT_UUID_128_ENCODE(
                        0x7d8238b6, 0x49cb, 0x46c9, 0xa051, 0x98b164503002)))) {
             atomic_set(&dynamic_handle[slot - peripherals], bt_gatt_attr_value_handle(attr));
@@ -1648,7 +1659,10 @@ void peripheral_event_work_callback(struct k_work *work) {
             struct zmk_split_transport_peripheral_event event = {
                 .type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT,
                 .data.key_position_event = {.position = pos, .pressed = !!(frame.keys[pos / 8] & mask)}};
+            bool timed = frame.timed && event.data.key_position_event.pressed;
+            if (timed) lat_dispatch(true, frame.arrival);
             zmk_split_transport_central_peripheral_event_handler(&bt_central, frame.source, event);
+            if (timed) lat_dispatch(false, 0);
         }
         memcpy(prior, frame.keys, sizeof(frame.keys));
     }

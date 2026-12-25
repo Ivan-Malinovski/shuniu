@@ -22,12 +22,14 @@ pub const WRITES: &[(&str, u8, &[&str])] = &[
             "storage",
             "power",
             "timing",
+            "latency",
         ],
     ),
     ("buttons", b'V', &["hide", "show"]),
     ("pet", b'K', &["cat", "silver"]),
     ("rotate", b'R', &["0", "90", "180", "270"]),
     ("power", b'W', MODES),
+    ("latency-test", b'z', &["stop", "start"]),
     ("wake-test", b'X', &["stop", "start"]),
     ("adaptive-test", b'J', &["stop", "start"]),
     ("skip-test", b'L', &["stop", "start"]),
@@ -65,6 +67,36 @@ fn word(r: &Data, i: usize) -> u16 {
 fn num(r: &Data, i: usize) -> u32 {
     u32::from_le_bytes(r[i..i + 4].try_into().unwrap())
 }
+pub fn latency_stats(r: &Data) -> Value {
+    let mut result = json!({"unit":"ms", "window":128, "wireless_seconds_left":r[9]});
+    for (i, label) in ["receiver", "usb", "left_estimate", "right_estimate"].iter().enumerate() {
+        let base = 10 + i * 12;
+        let count = word(r, base);
+        let mut row = json!({"samples":count});
+        for (j, name) in ["last", "median", "p95", "p99", "max"].iter().enumerate() {
+            row[*name] = json!((count > 0).then(|| word(r, base + 2 + j * 2) as f64 / 10.0));
+        }
+        if i >= 2 {
+            let bound = r[62 + i - 2];
+            row["clock_bound_ms"] = json!((bound > 0 && bound < 255).then(|| bound as f64 / 10.0));
+            row["uncertainty"] = json!((count > 0).then(|| word(r, 58 + 2 * (i - 2)) as f64 / 10.0));
+        }
+        result[*label] = row;
+    }
+    result
+}
+#[test]
+fn latency_report() {
+    let mut r = [0; 64];
+    r[34] = 2;
+    r[38] = 37;
+    r[58] = 80;
+    let v = latency_stats(&r);
+    assert_eq!(v["left_estimate"]["median"], 3.7);
+    assert_eq!(v["left_estimate"]["uncertainty"], 8.0);
+    assert!(v["right_estimate"]["median"].is_null());
+}
+
 pub fn status(r: &Data) -> Value {
     let mut v = json!({"uptime_ms":num(r,12),"links":r[7],"radio":word(r,18)});
     for (i, key) in [

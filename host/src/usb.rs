@@ -101,7 +101,7 @@ fn frame(p: &[u8]) -> Result<[u8; 64]> {
     b[7..7 + p.len()].copy_from_slice(p);
     Ok(b)
 }
-const WRITE_OPS: &[u8] = b"HTCPUVRKGLWJYX";
+const WRITE_OPS: &[u8] = b"HTCPUVRKGLWJYXz";
 #[test]
 fn cli_writes_allowed() {
     for (name, op, _) in crate::protocol::WRITES {
@@ -133,13 +133,14 @@ impl Device {
         self.write(&frame(b"BDOWNLOAD")?)
     }
     pub fn query(&mut self, op: u8) -> Result<[u8; 64]> {
-        ensure!(b"DFQMN".contains(&op));
+        ensure!(b"DFQMNZ".contains(&op));
         self.write(&frame(&[op])?)?;
         let r = self.read()?;
         ensure!(
             r.starts_with(MAGIC)
                 && match op {
                     b'D' => r[7] <= 3,
+                    b'Z' => r[7] == b'Z' && r[8] == 1,
                     b'F' => r[7] == b'F',
                     b'N' => r[7] == b'N' && r[8] == 1,
                     b'M' => r[7] == 0,

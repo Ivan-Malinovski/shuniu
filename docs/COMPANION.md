@@ -88,7 +88,7 @@ Manual timing overrides are unavailable in Adaptive mode. With firmware supporti
 
 ## Stats for Nerds
 
-Tap **Settings → Status → Stats for Nerds**, or run `shuniu menu links --device ID`. Swipe left through Links, Timing, Receiver, Bluetooth and Storage. Back returns to Status. The views work without the companion. Numbers update once a second from existing counters; radio samples may be up to five seconds old.
+Tap **Settings → Status → Stats for Nerds**, or run `shuniu menu links --device ID`. Swipe left through Links, Timing, Input timing, Receiver, Bluetooth and Storage. Back returns to Status. The views work without the companion. Numbers update once a second from existing counters; radio samples may be up to five seconds old.
 
 - **Links:** left/right subscription, RSSI, optional millivolts, negotiated interval and latency, maximum idle spacing, notification and press counts, and whether a bond was known at connection time. An amber latency differs from the requested value. A dash means unavailable. Idle spacing is a protocol limit, not measured current draw.
 - **Receiver:** uptime, USB and touchpad status, telemetry ages, pixels and microseconds for the last display transfer and total batches. The stats screen itself contributes to these counters.

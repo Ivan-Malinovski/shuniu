@@ -80,6 +80,8 @@ static int angle_width(void) { return PANEL_W/2 - 14; }
 static int angle_top(void) { return TALL ? 78 : 47; }
 static int angle_button(void) { return TALL ? 404 : 210; }
 static int settings_hit(int x, int y) {
+  if (menu == 14 && x >= PANEL_W-(TALL ? 124 : 232) &&
+      y >= (TALL ? 304 : 178) && y < (TALL ? 344 : 198)) return 26;
   if (menu == 3 && y >= 44) {
     if (y >= angle_button() && y < angle_button()+50 && x >= 12 && x < PANEL_W-12) return 26;
     int col = x >= PANEL_W/2, local = x - 10 - col*(PANEL_W/2 - 2);
@@ -287,9 +289,9 @@ static void power_view(void) {
 }
 // Keep USB menu IDs stable. Diagnostics and rotation are nested, not categories.
 static const uint8_t categories[] = {1, DISPLAY_MENU, 2, PAD_MENU, 9, 5, STATUS_MENU};
-static const uint8_t diagnostics[] = {4, 10, 6, 7, 8};
+static const uint8_t diagnostics[] = {4, 10, 14, 6, 7, 8};
 static bool is_diagnostic(unsigned id) {
-  return id == 4 || (id >= 6 && id <= 8) || id == 10;
+  return id == 4 || (id >= 6 && id <= 8) || id == 10 || id == 14;
 }
 static unsigned menu_index(unsigned id) {
   if (id == 3) return 2;
@@ -447,7 +449,7 @@ static void draw_menu(int dx) {
   text(PANEL_W - 72, 13, menu > 1 ? "BACK" : "DONE", 2, BG);
   if (menu == 1) return;
   if (diag) for (int k = 0; k < (int)ARRAY_SIZE(diagnostics); k++)
-    box(PANEL_W/2 - 40 + k*16, 39, 12, 3, menu == diagnostics[k] ? AMBER : SKY);
+    box(PANEL_W/2 - 46 + k*16, 39, 12, 3, menu == diagnostics[k] ? AMBER : SKY);
   content_dx = dx;
   if (menu == STATUS_MENU) status_view();
   else if (menu == PAD_MENU) pad_options();
@@ -486,6 +488,7 @@ static void menu_action(int i) {
   if (menu == 9 && (i == 30 || i == 31)) step_sleep(i == 31);
   if (i < 21 || i > 26) return;
   if (menu == 1) { menu = categories[i - 20]; return; }
+  if (menu == 14 && i == 26) { lat_run(!lat_remaining()); return; }
   if (menu == STATUS_MENU && i == 26) { menu = diagnostics[0]; return; }
   if (menu == PAD_MENU) {
     if (i <= 22 && native_pad != (i == 21)) set_pad(i == 21, sensitivity);

@@ -35,5 +35,5 @@ Use a new filename for each screenshot. These commands do not need the desktop a
 ## More options
 
 - [Desktop and agent status](COMPANION.md) · [Send a plugin card](PLUGINS.md)
-- [Power, sleep and BLE timing](POWER.md) · [Touchpad calibration](TOUCH.md)
+- [Input timing](POWER.md#input-timing-experimental) · [Power, sleep and BLE timing](POWER.md) · [Touchpad calibration](TOUCH.md)
 - `shuniu schema` lists commands and values. `shuniu --help` explains the flags.

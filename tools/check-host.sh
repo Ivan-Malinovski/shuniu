@@ -15,4 +15,4 @@ done
 "${CC:-cc}" -std=c11 -Ireceiver -fsyntax-only simulator/model.c
 result=$(bash simulator/run.sh --check)
 echo "$result"
-[[ $result == "2064 scenes bb1a8bc585c0204e | "* ]] || { echo 'Review UI changes before updating the scene digest.' >&2; exit 1; }
+[[ $result == "2064 scenes 32d9d5b9c3d6f6ae | "* ]] || { echo 'Review UI changes before updating the scene digest.' >&2; exit 1; }
