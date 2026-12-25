@@ -1,0 +1,37 @@
+name: Rust host preview
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: host
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo test --locked --release
+      - run: cargo build --locked --release --bins
+      - name: Smoke test and stage
+        run: |
+          case "$RUNNER_OS" in
+            macOS) bash Start-Mac.command --build-only; files='shuniu Shuniu.app' ;;
+            Windows) ./target/release/shuniu-desktop.exe --self-test; files='shuniu.exe shuniu-desktop.exe' ;;
+            Linux) ./target/release/shuniu-desktop --self-test; files='shuniu shuniu-desktop' ;;
+          esac
+          cp README.md ../LICENSE target/release/
+          tar -czf preview.tar.gz -C target/release README.md LICENSE $files
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rust-${{ matrix.os }}
+          path: host/preview.tar.gz
+          retention-days: 7

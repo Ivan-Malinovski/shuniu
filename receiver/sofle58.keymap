@@ -1,0 +1,26 @@
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/keys.h>
+&lt { tapping-term-ms = <200>; };
+/ { keymap { compatible = "zmk,keymap";
+Base { display-name = "Base"; bindings = <
+&kp ESC &kp N1 &kp N2 &kp N3 &kp N4 &kp N5 &kp N6 &kp N7 &kp N8 &kp N9 &kp N0 &kp MINUS
+&kp TAB &kp Q &kp W &kp E &kp R &kp T &kp Y &kp U &kp I &kp O &kp P &kp LBKT
+&kp LSHFT &kp A &kp S &kp D &kp F &kp G &kp H &kp J &kp K &kp L &kp SEMI &kp SQT
+&kp LCTRL &kp Z &kp X &kp C &kp V &kp B &kp C_MUTE &kp RET &kp N &kp M &kp COMMA &kp DOT &kp FSLH &kp BSLH
+&kp LALT &kp LGUI &mo 1 &kp SPACE &kp BSPC &lt 2 RET &kp RALT &kp RBKT
+>; sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>; };
+Nav { display-name = "Nav"; bindings = <
+&kp LA(F4) &kp F1 &kp F2 &kp F3 &kp F4 &kp F5 &kp F6 &kp F7 &kp F8 &kp F9 &kp F10 &kp F11
+&kp TAB &kp Q &kp W &kp E &kp R &kp C_VOL_UP &kp Y &kp UP &kp I &kp O &kp P &kp F12
+&kp LSHFT &kp LEFT &kp DOWN &kp UP &kp RIGHT &kp C_VOL_DN &kp LEFT &kp DOWN &kp RIGHT &kp L &kp SEMI &kp RET
+&kp LCTRL &kp Z &kp X &kp C &kp V &kp B &kp C_MUTE &kp RET &kp C_VOL_DN &kp C_VOL_UP &kp NON_US_BACKSLASH &kp LS(NON_US_BACKSLASH) &kp FSLH &kp RSHFT
+&trans &trans &mo 1 &trans &kp DEL &kp DEL &kp RALT &kp RGUI
+>; sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>; };
+Symbols { display-name = "Symbols"; bindings = <
+&trans &trans &trans &trans &trans &trans &trans &trans &trans &kp LS(N8) &kp LS(N9) &kp RA(EQUAL)
+&trans &trans &trans &trans &trans &trans &trans &kp UP &trans &kp RA(N8) &kp RA(N9) &kp EQUAL
+&trans &kp LEFT &kp DOWN &kp UP &kp RIGHT &trans &kp LEFT &kp DOWN &kp RIGHT &trans &trans &trans
+&trans &trans &trans &trans &trans &trans &trans &trans &trans &trans &kp NON_US_BACKSLASH &kp LS(NON_US_BACKSLASH) &kp RA(NON_US_BACKSLASH) &trans
+&trans &trans &trans &trans &trans &trans &trans &trans
+>; sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>; };
+}; };

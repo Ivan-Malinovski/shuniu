@@ -1,0 +1,17 @@
+name: Receiver preview
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: sudo apt-get update && sudo apt-get install -y device-tree-compiler libsdl2-dev
+      - run: bash tools/bootstrap.sh
+      - run: bash tools/bootstrap.sh --download
+      - run: bash tools/release-check.sh

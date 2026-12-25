@@ -1,0 +1,17 @@
+/work/*
+!/work/zapp/
+/profiles/
+__pycache__/
+*.pyc
+*.bin
+*.uf2
+*.elf
+*.hex
+*.log
+
+# Local prototype captures pending replacement with release artwork.
+/docs/home.png
+/docs/tour.mp4
+/docs/tour.webp
+
+/host/target/
