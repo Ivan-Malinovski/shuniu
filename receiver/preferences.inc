@@ -1,5 +1,19 @@
 static bool save_error;
 static uint8_t idle_display = 1;
+static int load_agents(const char *key, size_t len, settings_read_cb read,
+                       void *arg, void *unused) {
+  uint8_t mask;
+  if ((!key || !*key) && len == 1 && read(arg, &mask, 1) == 1 && mask <= SHOW_ALL)
+    atomic_set(&local_providers, mask);
+  return 0;
+}
+static int load_usage_mode(const char *key, size_t len, settings_read_cb read,
+                           void *arg, void *unused) {
+  uint8_t mode;
+  if ((!key || !*key) && len == 1 && read(arg, &mode, 1) == 1 && mode < MODE_LOADING)
+    atomic_set(&usage_mode, mode);
+  return 0;
+}
 static int load_idle_display(const char *key, size_t len, settings_read_cb read,
                              void *arg, void *unused) {
   uint8_t enabled;
@@ -57,7 +71,7 @@ static void soft_tile(int x, int y, int w, int h, int color) {
     box(x + (side ? w - 2 : 0), y + 5, 2, h - 10, color);
   }
 }
-enum { DISPLAY_MENU = 11, PAD_MENU, STATUS_MENU };
+enum { DISPLAY_MENU = 11, PAD_MENU, STATUS_MENU, AGENTS_MENU = 15 };
 static bool display_settings(void) { return menu == DISPLAY_MENU; }
 #include "adaptive.h"
 extern atomic_t power_mode;
@@ -378,9 +392,21 @@ static void status_view(void) {
   }
   menu_card(2, "USB", usb_ready() ? "READY" : "OFFLINE", INK, READOUT);
   menu_card(3, "COMPANION", feed ? "ONLINE" : "OFFLINE", INK, READOUT);
-  menu_card(4, "TOUCHPAD", native_pad ? "NATIVE" : "MOUSE", INK, READOUT);
+  menu_card(4, "AGENTS", "SETTINGS", MINT, OPEN_PAGE);
   menu_card(5, "STATS FOR NERDS", "DIAGNOSTICS", AMBER, OPEN_PAGE);
   stats_stamp = k_uptime_get_32();
+}
+static void agent_options(void) {
+  static const char *const modes[] = {"AUTO + TAP", "TAP ONLY", "AUTO ONLY", "LOADING"};
+  static const char *const labels[] = {"HERDR", "CLAUDE", "CODEX"};
+  for (int i = 0; i < 3; i++) {
+    if (feed && !(atomic_get(&host_providers) & BIT(i)))
+      menu_card(i, labels[i], "HOST OFF", DIM, READOUT);
+    else
+      toggle_card(i, labels[i], atomic_get(&local_providers) & BIT(i));
+  }
+  if (visible_agents() & SHOW_CODEX)
+    menu_card(3, "CODEX REFRESH", modes[atomic_get(&usage_mode)], MINT, CYCLE_VALUE);
 }
 static void timeout_card(void) {
   int y = TALL ? 196 : 120, w = TALL ? 252 : 226, cy = y+44;
@@ -443,7 +469,7 @@ static void draw_menu(int dx) {
   const char *title = save_error && !diag && menu != 5 && menu != STATUS_MENU ? "SAVE ERROR" :
       diag ? "STATS FOR NERDS" : menu == 1 ? "SETTINGS" : menu == 2 ? "SWIPE PAGES" :
       menu == 3 ? "ROTATION" : menu == 5 ? "BATTERY" : menu == 9 ? "HALF POWER" :
-      menu == DISPLAY_MENU ? "DISPLAY" : menu == PAD_MENU ? "TOUCHPAD" : "STATUS";
+      menu == DISPLAY_MENU ? "DISPLAY" : menu == PAD_MENU ? "TOUCHPAD" : menu == AGENTS_MENU ? "AGENTS" : "STATUS";
   text(TALL && diag ? 4 : 12, 14, title, 2, INK);
   soft_tile(PANEL_W - 86, 4, 76, 32, AMBER);
   text(PANEL_W - 72, 13, menu > 1 ? "BACK" : "DONE", 2, BG);
@@ -452,6 +478,7 @@ static void draw_menu(int dx) {
     box(PANEL_W/2 - 46 + k*16, 39, 12, 3, menu == diagnostics[k] ? AMBER : SKY);
   content_dx = dx;
   if (menu == STATUS_MENU) status_view();
+  else if (menu == AGENTS_MENU) agent_options();
   else if (menu == PAD_MENU) pad_options();
   else if (menu == 9) power_view();
   else if (diag || menu == 5) stats_view();
@@ -482,13 +509,34 @@ static void draw_menu(int dx) {
 }
 static void menu_action(int i) {
   if (i == 20) {
-    menu = is_diagnostic(menu) ? STATUS_MENU : menu == 3 ? DISPLAY_MENU : menu > 1 ? 1 : 0;
+    menu = (is_diagnostic(menu) || menu == AGENTS_MENU) ? STATUS_MENU : menu == 3 ? DISPLAY_MENU : menu > 1 ? 1 : 0;
     return;
   }
   if (menu == 9 && (i == 30 || i == 31)) step_sleep(i == 31);
   if (i < 21 || i > 26) return;
   if (menu == 1) { menu = categories[i - 20]; return; }
   if (menu == 14 && i == 26) { lat_run(!lat_remaining()); return; }
+  if (menu == STATUS_MENU && i == 25) { menu = AGENTS_MENU; return; }
+  if (menu == AGENTS_MENU && i <= 23) {
+    unsigned bit = BIT(i - 21);
+    if (feed && !(atomic_get(&host_providers) & bit)) return;
+    uint8_t mask = atomic_get(&local_providers) ^ bit;
+    save_error = settings_save_one("panel/agents1", &mask, 1) != 0;
+    if (!save_error) {
+      atomic_set(&local_providers, mask);
+      atomic_set(&usage_tap, 0);
+    }
+    return;
+  }
+  if (menu == AGENTS_MENU && i == 24 && (visible_agents() & SHOW_CODEX)) {
+    uint8_t mode = (atomic_get(&usage_mode) + 1) % MODE_LOADING;
+    save_error = settings_save_one("panel/usage1", &mode, 1) != 0;
+    if (!save_error) {
+      atomic_set(&usage_mode, mode);
+      atomic_set(&usage_tap, 0);
+    }
+    return;
+  }
   if (menu == STATUS_MENU && i == 26) { menu = diagnostics[0]; return; }
   if (menu == PAD_MENU) {
     if (i <= 22 && native_pad != (i == 21)) set_pad(i == 21, sensitivity);

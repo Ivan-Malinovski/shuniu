@@ -33,14 +33,26 @@ bool panel_fixed_skip(void) { return false; }
 unsigned panel_links(void) { return links; }
 int panel_battery(unsigned side) { return levels[side == 2]; }
 int panel_signal(int i) { return i ? -53 : -45; }
-static uint8_t sample[22] = {1, 3, 1, 0, 1, 0, 0, 1, 0,  0,  1,
+#include "dashboard_state.h"
+static atomic_t usage_mode, usage_active, usage_tap;
+static atomic_t host_providers = SHOW_ALL, local_providers = SHOW_ALL;
+static bool usage_hidden; // View only; leave companion polling and saved settings alone.
+static unsigned visible_agents(void) { return host_providers & local_providers; }
+static uint8_t sample[DASHBOARD_BYTES] = {1, 3, 1, 0, 1, 0, 0, 1, 0,  0,  1,
                              0, 0, 2, 1, 0, 0, 0, 0, 18, 42, 22};
-void panel_host(uint8_t *dst) { memcpy(dst, sample, 22); }
+static void sample_usage(void) {
+  // Claude: weekly and three hours. Codex: weekly only, no session slot.
+  const uint8_t rows[] = {1, 96, 39, 32, 24, 21, 180, 0, 76, 80, 0,
+                          96, 39, 8, 84, 1, 0, 0, 0, 0, 0};
+  memcpy(sample + USAGE_VERSION, rows, sizeof rows);
+  usage_active = sample[USAGE_BUSY] = 1;
+  sample[CODEX_BANK] = 1; // Synthetic, explicitly empty bank.
+}
+void panel_host(uint8_t *dst) { memcpy(dst, sample, sizeof sample); }
 static const char *fixture_card = "";
 void panel_card(char *dst) { strcpy(dst, fixture_card); }
 atomic_t agent_stamp, page_request, clock_data, clock_stamp,
     agent_bits = 1, key_sub[2] = {1, 1};
-#include "dashboard_state.h"
 #include "orientation.h"
 #include "preferences.h"
 #include "theme.h"
@@ -405,8 +417,82 @@ static void suite(void) {
   // Extra sleep fixtures leave the normal scene golden digest unchanged.
   static uint8_t offline[sizeof pixels];
   prefs.theme = 0;
-  page = menu = ambient = 0;
+  menu = ambient = 0;
   feed = 1;
+  usage_active = 1;
+  menu = STATUS_MENU;
+  menu_action(25); assert(menu == AGENTS_MENU);
+  for (turn = 0; turn < 4; turn++) {
+    paint();
+    host_providers = SHOW_CLAUDE;
+    paint();
+    host_providers = SHOW_ALL;
+  }
+  for (int i = 0; i < 3; i++) {
+    menu_action(21+i); assert(visible_agents() == (SHOW_ALL ^ (1u << i)));
+    menu_action(21+i); assert(visible_agents() == SHOW_ALL);
+  }
+  host_providers = SHOW_CLAUDE;
+  menu_action(23); assert(local_providers == SHOW_ALL && visible_agents() == SHOW_CLAUDE);
+  host_providers = SHOW_ALL;
+  menu_action(24); assert(usage_mode == MANUAL_ONLY);
+  menu_action(24); assert(usage_mode == AUTO_ONLY);
+  menu_action(24); assert(usage_mode == AUTO_TAP);
+  menu_action(20); assert(menu == STATUS_MENU);
+  usage_active = menu = 0;
+  page = PAGE_AGENTS;
+  for (turn = 0; turn < 4; turn++) {
+    for (int t = 0; t < 2; t++) {
+      tray = t;
+      paint();
+      // Exercise the long CPU ACTIVE label beside the bank in portrait.
+      uint8_t sessions = sample[13], activity = sample[18];
+      if (TALL) { sample[13] = 0; sample[18] = 2; paint(); }
+      for (int step = 0; step < 8; step++) {
+        memcpy(offline, pixels, sizeof pixels);
+        if (step == 0) sample_usage();
+        if (step == 1) sample[USAGE_VERSION + 3] = 100;
+        if (step == 2) memset(sample + USAGE_VERSION + 1, 0, 2 * USAGE_PAIR);
+        // One usable reset, overflow, then empty and unavailable must look identical.
+        if (step == 3) sample[CODEX_BANK] = 2;
+        if (step == 4) sample[CODEX_BANK] = 101;
+        if (step == 5) sample[CODEX_BANK] = 1;
+        if (step == 6) sample[CODEX_BANK] = 0;
+        if (step == 7) usage_active = sample[USAGE_BUSY] = sample[USAGE_VERSION] = 0;
+        refresh(0);
+        assert((memcmp(offline, pixels, sizeof pixels) == 0) == (step == 6));
+        memcpy(offline, pixels, sizeof pixels);
+        paint();
+        assert(!memcmp(offline, pixels, sizeof pixels));
+        if (step == 0 || step == 4 || step == 7) {
+          for (int mask = 0; mask <= SHOW_ALL; mask++) {
+            local_providers = mask;
+            refresh(0);
+            memcpy(offline, pixels, sizeof pixels);
+            paint();
+            assert(!memcmp(offline, pixels, sizeof pixels));
+            if (step == 0 && (mask & (SHOW_CLAUDE | SHOW_CODEX))) {
+              usage_hidden = true;
+              refresh(0);
+              assert(memcmp(offline, pixels, sizeof pixels));
+              static uint8_t compact[sizeof pixels];
+              memcpy(compact, pixels, sizeof pixels);
+              sample[USAGE_VERSION] = 0;
+              usage_hidden = false;
+              paint(); // Compact view must match a feed without usage.
+              assert(!memcmp(compact, pixels, sizeof pixels));
+              sample[USAGE_VERSION] = 1;
+              refresh(0);
+              assert(!memcmp(offline, pixels, sizeof pixels));
+            }
+          }
+        }
+      }
+      sample[13] = sessions;
+      sample[18] = activity;
+    }
+  }
+  page = PAGE_HOME;
   agent_bits = 2;
   for (turn = 0; turn < 4; turn++) {
     paint();
@@ -530,6 +616,7 @@ int main(int argc, char **argv) {
   if (menu == 12) menu = 14;
   if (!page_available(page, feed))
     page = 0;
+  if (getenv("SHUNIU_SIM_USAGE")) sample_usage();
   static uint8_t image[480 * 272 * 3];
   paint();
   rgb(image);
@@ -539,6 +626,7 @@ int main(int argc, char **argv) {
 #else
 void sim_init(void) {
   init();
+  if (getenv("SHUNIU_SIM_USAGE")) sample_usage();
   paint();
 }
 int sim_width(void) { return PANEL_W; }

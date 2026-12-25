@@ -18,6 +18,32 @@ pub struct Options {
     pub cards: bool,
     #[serde(default)]
     pub now_playing: bool,
+    #[serde(default)]
+    pub usage: bool,
+    #[serde(default)]
+    pub no_claude: bool,
+    #[serde(default)]
+    pub no_codex: bool,
+}
+// Wire order follows the original three activity rows.
+pub(crate) const HERDR: u8 = 1;
+pub(crate) const CLAUDE: u8 = 2;
+pub(crate) const CODEX: u8 = 4;
+pub(crate) const ALL: u8 = HERDR | CLAUDE | CODEX;
+impl Options {
+    pub(crate) fn providers(self) -> u8 {
+        let native = self.agents || self.usage;
+        u8::from(self.herdr) * HERDR
+            | u8::from(native && !self.no_claude) * CLAUDE
+            | u8::from(native && !self.no_codex) * CODEX
+    }
+    pub(crate) fn restrict(mut self, enabled: u8) -> Self {
+        self.herdr &= enabled & HERDR != 0;
+        self.no_claude |= enabled & CLAUDE == 0;
+        self.no_codex |= enabled & CODEX == 0;
+        self.agents &= !self.no_claude || !self.no_codex;
+        self
+    }
 }
 pub fn clock() -> Vec<u8> {
     let t = Local::now();
@@ -31,6 +57,19 @@ pub fn clock() -> Vec<u8> {
     ]
 }
 fn output(program: &str, args: &[&str], limit: u64) -> Option<Vec<u8>> {
+    capture(program, args, limit, None)
+}
+
+// A protocol callback gets an empty slice at startup, then each chunk of stdout.
+// Return a complete response or an error to end the child without waiting for EOF.
+type Exchange<'a> =
+    &'a mut dyn FnMut(&mut std::process::ChildStdin, &[u8]) -> std::io::Result<Option<Vec<u8>>>;
+pub(crate) fn capture(
+    program: &str,
+    args: &[&str],
+    limit: u64,
+    mut exchange: Option<Exchange<'_>>,
+) -> Option<Vec<u8>> {
     let name = if cfg!(windows) {
         format!("{program}.exe")
     } else {
@@ -48,7 +87,11 @@ fn output(program: &str, args: &[&str], limit: u64) -> Option<Vec<u8>> {
     }
     let mut child = cmd
         .args(args)
-        .stdin(Stdio::null())
+        .stdin(if exchange.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stderr(Stdio::null())
         .stdout(Stdio::piped())
         .spawn()
@@ -68,7 +111,23 @@ fn output(program: &str, args: &[&str], limit: u64) -> Option<Vec<u8>> {
             return None;
         }
     }
-    while Instant::now() < deadline && buf.len() <= 4_194_304 {
+    let mut total = 0;
+    let mut reply = None;
+    let mut size = 0;
+    while Instant::now() < deadline && total <= 4_194_304 {
+        if let Some(step) = &mut exchange {
+            match step(child.stdin.as_mut()?, &chunk[..size]) {
+                Ok(None) => (),
+                Ok(value) => {
+                    reply = value;
+                    break;
+                }
+                Err(_) => break,
+            }
+        } else {
+            buf.extend_from_slice(&chunk[..size]);
+        }
+        size = 0;
         #[cfg(windows)]
         {
             use std::os::windows::io::AsRawHandle;
@@ -91,13 +150,15 @@ fn output(program: &str, args: &[&str], limit: u64) -> Option<Vec<u8>> {
             }
         }
         match out.read(&mut chunk) {
+            Ok(0) if exchange.is_some() => break,
             Ok(0) => match child.try_wait() {
                 Ok(Some(status)) => return status.success().then_some(buf),
                 Err(_) => break,
                 _ => {}
             },
             Ok(n) => {
-                buf.extend_from_slice(&chunk[..n]);
+                size = n;
+                total += n;
                 continue;
             }
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
@@ -105,9 +166,18 @@ fn output(program: &str, args: &[&str], limit: u64) -> Option<Vec<u8>> {
         }
         thread::sleep(Duration::from_millis(5));
     }
+    // Closing stdin lets app-server exit cleanly, including through a CLI wrapper.
+    if child.stdin.take().is_some() {
+        for _ in 0..20 {
+            if matches!(child.try_wait(), Ok(Some(_))) {
+                return reply;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
     let _ = child.kill();
     let _ = child.wait();
-    None
+    reply
 }
 fn query(program: &str, args: &[&str], limit: u64) -> Option<Value> {
     serde_json::from_slice(&output(program, args, limit)?).ok()
@@ -241,7 +311,7 @@ impl Default for Dashboard {
     }
 }
 impl Dashboard {
-    fn processes(&mut self) -> [u8; 2] {
+    fn processes(&mut self, options: Options) -> [u8; 2] {
         let mut groups: [Samples; 2] = Default::default();
         self.system.refresh_processes_specifics(
             ProcessesToUpdate::All,
@@ -264,8 +334,8 @@ impl Dashboard {
             }
             let name = p.name().to_string_lossy().to_ascii_lowercase();
             let i = match name.strip_suffix(".exe").unwrap_or(&name) {
-                "claude" => 0,
-                "codex" => 1,
+                "claude" if !options.no_claude => 0,
+                "codex" if !options.no_codex => 1,
                 _ => continue,
             };
             groups[i].insert((*pid, p.start_time()), p.accumulated_cpu_time());
@@ -291,7 +361,7 @@ impl Dashboard {
     }
     pub fn collect(&mut self, options: Options, events: Vec<Agent>) -> Vec<u8> {
         let states = if options.agents {
-            self.processes()
+            self.processes(options)
         } else {
             self.old = Default::default();
             self.until = [Instant::now(); 2];
@@ -358,6 +428,57 @@ pub fn merge_hooks(packet: &mut [u8], hooks: &[Agent]) {
     for start in [9, 15] {
         for i in start..start + 5 {
             packet[i] = packet[i].saturating_add(extra[i]);
+        }
+    }
+}
+
+// H/v1 payload offsets 24..46 hold the optional usage extension. Byte 46
+// carries a tagged mask even when all agents are off or activity is the only feed.
+pub(crate) fn select_providers(packet: &mut Vec<u8>, host: u8, active: u8) {
+    if active & HERDR == 0 {
+        packet[2] = 0;
+    }
+    for (i, flag) in [HERDR, CLAUDE, CODEX].into_iter().enumerate() {
+        if active & flag == 0 {
+            packet[3 + 6 * i..9 + 6 * i].fill(0);
+        }
+    }
+    packet.resize(48, 0);
+    packet[46] = 0x80 | host;
+    if active & CODEX == 0 {
+        packet[47] = 0; // optional Codex reset bank
+    }
+}
+
+#[cfg(test)]
+mod provider_tests {
+    use super::*;
+    #[test]
+    fn receiver_can_only_narrow_host_selection() {
+        for host in 0..=ALL {
+            let opts = Options {
+                agents: true,
+                usage: true,
+                herdr: host & HERDR != 0,
+                no_claude: host & CLAUDE == 0,
+                no_codex: host & CODEX == 0,
+                ..Default::default()
+            };
+            for receiver in 0..=ALL {
+                let active = opts.restrict(receiver).providers();
+                assert_eq!(active, host & receiver);
+                let mut packet = vec![1; 24];
+                select_providers(&mut packet, host, active);
+                assert_eq!(packet[46], 0x80 | host);
+                assert_eq!(packet[2], active & HERDR);
+                assert_eq!(&packet[21..24], &[1; 3]);
+                for i in 0..3 {
+                    assert_eq!(
+                        &packet[3 + 6 * i..9 + 6 * i],
+                        &[u8::from(active & (1 << i) != 0); 6]
+                    );
+                }
+            }
         }
     }
 }

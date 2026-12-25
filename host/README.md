@@ -112,7 +112,7 @@ shuniu power balanced --device ID --wait 25
 
 `sent` means transport success only. A confirmed power update needs this write's save receipt and both half acknowledgements; timeout doesn't undo a save. Check `policy` before retrying. `boot` is a separate maintenance operation requiring explicit device and confirmation; use the project's approved flash procedure instead. Do not overlap captures, updates or firmware writes. Screenshots require a new filename; older captures without a palette use Hearth.
 
-Instead of the tray, run `shuniu serve --device ID --wait-device --herdr --agents --cards`. Omit unneeded flags. Without `--wait-device` the selected receiver must be present at startup. The foreground companion reconnects; Ctrl+C stops it. Use one process per user. `--agents` enables process detection and explicit Claude/Codex hooks. No prompts needed. In a separate terminal:
+Instead of the tray, run `shuniu serve --device ID --wait-device --herdr --agents --cards`. Omit unneeded flags. Without `--wait-device` the selected receiver must be present at startup. The foreground companion reconnects; Ctrl+C stops it. Use one process per user. `--agents` enables process detection and explicit Claude/Codex hooks. No prompts needed. Add `--usage` for [plan limits on Agents](../docs/COMPANION.md#plan-limits-on-agents-page-two) from Codex and the Claude Code status line. Use `--no-codex` or `--no-claude` to exclude a provider. The receiver can also hide agents in **Settings → Status → Agents**. In a separate terminal:
 
 ```sh
 shuniu event claude working editor

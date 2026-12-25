@@ -9,7 +9,7 @@ static void notify_agents(bool idle) {
   uint32_t stamp = atomic_get(&agent_stamp);
   uint32_t now = k_uptime_get_32();
   if (stamp && stamp != watch.stamp) {
-    uint8_t data[22];
+    uint8_t data[DASHBOARD_BYTES];
     panel_host(data);
     enum alert_kind event = agent_transition(&watch, data, stamp);
     if (event != QUIET && now - stamp < 9000) {

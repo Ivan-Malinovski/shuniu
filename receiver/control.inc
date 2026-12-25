@@ -1,3 +1,4 @@
+#include "dashboard_state.h"
 #include "snapshot.h"
 #include "storage.inc"
 #include <soc/rtc_cntl_reg.h>
@@ -18,7 +19,7 @@ static uint16_t offset;
 atomic_t agent_bits, agent_stamp, dashboard_stamp, page_request;
 // One report, copied under a short lock; no SPI or drawing inside the lock.
 static struct k_spinlock host_lock;
-static uint8_t host_data[22];
+static uint8_t host_data[DASHBOARD_BYTES];
 static char home_card[46];
 static uint32_t card_stamp;
 void panel_card(char *dst) {
@@ -49,10 +50,13 @@ extern atomic_t power_mode, power_ack[2], power_request, power_receipt;
 extern atomic_t sleep_request, sleep_receipt, adaptive_seconds, dynamic_half[2];
 static bool query_sleep, query_power;
 static unsigned query_touch;
+static bool query_usage;
+extern atomic_t usage_mode, usage_tap, usage_active, host_providers, local_providers;
 static int control_write(const uint8_t *buf, uint16_t len) {
   if (len != 64 || buf[0] != 7 || memcmp(buf + 1, "L58S3:", 6))
     return -EINVAL;
   query_touch = 0;
+  query_usage = false;
   query_sleep = buf[7] == 'N';
   query_power = buf[7] == 'Q';
   metadata = buf[7] == 'M';
@@ -154,9 +158,20 @@ static int control_write(const uint8_t *buf, uint16_t len) {
       return -EINVAL;
     k_spinlock_key_t key = k_spin_lock(&host_lock);
     memcpy(host_data, buf + 9, sizeof(host_data));
+    query_usage = host_data[USAGE_VERSION] == 1 &&
+                  (host_data[USAGE_BUSY] == 1 || host_data[USAGE_BUSY] == 2);
+    unsigned providers = provider_mask(host_data[PROVIDERS]);
+    atomic_set(&host_providers, providers);
+    atomic_set(&usage_active, query_usage);
+    if (!query_usage) atomic_set(&usage_tap, 0);
+    query_usage |= (host_data[PROVIDERS] & 0xf8) == 0x80;
+    providers &= atomic_get(&local_providers);
+    for (int i = 0; i < 3; i++)
+      if (!(providers & BIT(i))) memset(host_data + 1 + 6*i, 0, 6);
     k_spin_unlock(&host_lock, key);
     int bits = 0;
     for (int i = 0; i < 3; i++) {
+      if (!(providers & BIT(i))) continue;
       const uint8_t *r = buf + 10 + 6 * i;
       int state = r[2] ? 3 : r[1] ? 2 : r[0] ? 1 : MIN(r[5], 2);
       bits |= state << (2 * i);
@@ -235,7 +250,13 @@ static int control_read(uint8_t *buf, uint16_t len) {
     return -EINVAL;
   memset(buf, 0, 64);
   buf[0] = 7;
-  if (query_touch) {
+  if (query_usage) {
+    memcpy(buf + 1, "L58S3:H", 7);
+    buf[8] = 1;
+    buf[9] = atomic_get(&usage_mode);
+    buf[10] = atomic_set(&usage_tap, 0);
+    buf[11] = 0x80 | atomic_get(&local_providers);
+  } else if (query_touch) {
     extern bool gt_config_page(unsigned page, uint8_t *dst);
     memcpy(buf + 1, "L58S3:I", 7);
     buf[8] = query_touch - 1;

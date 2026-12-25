@@ -191,7 +191,7 @@ static void home_view(void) {
   int ready = 0;
   for (int i = 0; i < 2; i++)
     if ((links & BIT(i)) && atomic_get(&key_sub[i]) == 1) ready |= BIT(i);
-  int state = feed ? atomic_get(&agent_bits) & 3 : 4 + ready;
+  int state = feed && (visible_agents() & SHOW_HERDR) ? atomic_get(&agent_bits) & 3 : 4 + ready;
   if (!feed && !links && panel_sleeping(0) && panel_sleeping(1)) state = 8;
   home_footer(ground + 9, state);
 }

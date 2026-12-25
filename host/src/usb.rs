@@ -114,6 +114,22 @@ impl Device {
         ensure!(p.first().is_some_and(|x| WRITE_OPS.contains(x)));
         self.write(&frame(p)?)
     }
+    // Only read immediately after our usage-enabled H update, while holding
+    // the same device lock. Ignore unrelated reports from older receivers.
+    pub(crate) fn usage_control(&self) -> Option<(u8, bool, u8)> {
+        let r = self.read().ok()?;
+        // Old H replies have zero padding, which means all agents are allowed.
+        let mask = match r[11] {
+            0 => crate::telemetry::ALL,
+            0x80..=0x87 => r[11] & crate::telemetry::ALL,
+            _ => return None,
+        };
+        (r.starts_with(MAGIC) && r[7..9] == [b'H', 1] && r[9] <= 2 && r[10] <= 1).then_some((
+            r[9],
+            r[10] == 1,
+            mask,
+        ))
+    }
     pub fn touch_page(&mut self, page: u8) -> Result<[u8; 64]> {
         ensure!(page < 4);
         self.write(&frame(&[b'I', page])?)?;

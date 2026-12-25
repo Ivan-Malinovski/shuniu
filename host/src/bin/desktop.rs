@@ -224,11 +224,21 @@ impl App {
         ui.separator();
         ui.strong("Integrations");
         let before = self.cfg.options;
-        ui.checkbox(&mut self.cfg.options.herdr, "Herdr");
-        ui.checkbox(
-            &mut self.cfg.options.agents,
-            "Claude and Codex · processes and hooks",
-        );
+        let opts = &mut self.cfg.options;
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut opts.herdr, "Herdr");
+            let mut claude = !opts.no_claude;
+            let mut codex = !opts.no_codex;
+            ui.checkbox(&mut claude, "Claude");
+            ui.checkbox(&mut codex, "Codex");
+            opts.no_claude = !claude;
+            opts.no_codex = !codex;
+        });
+        ui.add_enabled_ui(!opts.no_claude || !opts.no_codex, |ui| {
+            ui.checkbox(&mut opts.agents, "Agent activity · processes and hooks");
+            ui.checkbox(&mut opts.usage, "Plan limits")
+                .on_hover_text("Codex uses codex app-server. For Claude Code, connect shuniu claude-usage to your status line.");
+        });
         let cards = self.worker.as_ref().is_none_or(|w| w.cards);
         let label = if cards {
             "Plugin cards"

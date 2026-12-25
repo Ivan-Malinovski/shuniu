@@ -1,17 +1,21 @@
 static void portrait_cards(void) {
-  static uint8_t prior[22];
+  static uint8_t prior[DASHBOARD_BYTES];
   char buf[24];
-  uint8_t data[22];
-  panel_host(data);
+  uint8_t data[DASHBOARD_BYTES];
+  bool usage = dashboard_read(data, prior);
   const char *names[] = {"HERDR", "CLAUDE", "CODEX"},
              *meters[] = {"CPU", "RAM", "GPU"};
   for (int i = 0; i < 3; i++) {
+    unsigned mask = page == PAGE_AGENTS ? data[PROVIDERS] : SHOW_ALL;
+    if (!(mask & (1u << i))) continue;
     const uint8_t *r = data + 1 + i * 6;
     if (!repaint &&
         (page == 2 ? data[19 + i] == prior[19 + i]
-                   : data[0] == prior[0] && !memcmp(r, prior + 1 + i * 6, 6)))
+                   : same_agent(prior, data, i, usage)))
       continue;
-    int y = (tray ? 122 : 185) + 56 * i, v = data[19 + i], col = AMBER;
+    struct agent_tile tile = agent_tile(mask, i, true, tray, usage);
+    int y = tile.y, height = tile.h, v = data[19 + i], col = AMBER;
+    bool banked = usage && i == 2 && data[CODEX_BANK];
     if (page == 2) {
       if (v > 100)
         strcpy(buf, "--");
@@ -21,7 +25,7 @@ static void portrait_cards(void) {
     } else if (!i && !data[0])
       strcpy(buf, "OFFLINE");
     else if (!r[0]) {
-      strcpy(buf, r[5] == 2 ? "CPU ACTIVE" : r[5] ? "OPEN" : "OFF");
+      strcpy(buf, r[5] == 2 ? (banked ? "ACTIVE" : "CPU ACTIVE") : r[5] ? "OPEN" : "OFF");
       col = r[5] == 2 ? MINT : DIM;
     } else if (r[2])
       snprintk(buf, sizeof buf, "%d WAIT", r[2]);
@@ -35,12 +39,16 @@ static void portrait_cards(void) {
       else
         strcpy(buf, r[4] ? "UNKNOWN" : "IDLE");
     }
-    box(10, y, 252, 48, TILE);
+    box(10, y, 252, height, TILE);
     text(18, y + 9, page == 2 ? meters[i] : names[i], 2, INK);
+    if (banked) reset_badge(data[CODEX_BANK], 148, y + 13);
     text(254 - 12 * (int)strlen(buf), y + 9, buf, 2, col);
     if (page == 2 && v <= 100)
       box(18, y + 34, 236 * v / 100, 5, col);
-    if (page == 1 && r[0]) {
+    if (usage && !i) quota_hint(data, 18, y + height - 15);
+    if (usage && i)
+      quota_rows(data, i, 18, y + (tray ? 27 : 32), 236);
+    else if (page == 1 && r[0]) {
       snprintk(buf, sizeof buf, "%d TOTAL  %d RUN", r[0], r[1]);
       text(18, y + 32, buf, 1, DIM);
     }

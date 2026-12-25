@@ -24,7 +24,7 @@ shuniu serve --device ID
 5. Make sure that the clock changes.
 6. Press Ctrl+C to stop the companion.
 
-The options `--herdr`, `--agents`, `--cards` and `--now-playing` enable separate integrations.
+The options `--herdr`, `--agents`, `--usage`, `--cards` and `--now-playing` enable separate integrations.
 
 ## Native Linux login service
 
@@ -62,6 +62,111 @@ WantedBy=default.target
 8. Make sure that `agent_stamp` increases.
 
 To restore the previous companion, first run `systemctl --user disable --now shuniu.service`. Then restore the previous configuration. You do not need to change the receiver firmware.
+
+## Plan limits on Agents (page two)
+
+![Simulated page two with three-hour and weekly Claude limits and weekly-only Codex](previews/agent-usage.png)
+
+Choose **Herdr**, **Claude** and **Codex** independently in the desktop app.
+On the receiver, **Settings → Status → Agents** saves three switches without
+changing the companion's configuration. A switch marked **HOST OFF** must be
+enabled on the host first. Only the agents enabled at both ends appear on
+page two. Turning off Codex stops new Codex polls. Turning off Claude ignores
+its incoming readings; it does not edit your Claude Code settings. Herdr is
+an independent aggregate across its sessions, not a sum of the visible tiles.
+
+For the CLI, omit `--herdr` to turn off Herdr and use `--no-codex` or
+`--no-claude` to exclude an agent from both activity and usage. Examples:
+
+```bash
+# Claude only
+shuniu serve --device ID --agents --usage --no-codex
+# Codex only
+shuniu serve --device ID --agents --usage --no-claude
+```
+
+Enable **Plan limits** in the tray, or add `--usage` to
+your existing `shuniu serve` command. No third-party usage utility is required.
+Do not start a second companion. This option is independent of `--agents`
+(activity) and `--cards` (Home). Both the host and receiver must support plan
+limits; older versions still show activity only.
+
+Read each row as **window · percent left · time to reset**. The most depleted
+window comes first. Weekly-only plans show just `7D`; there's no assumed 5H
+slot. The tick marks how much would remain at a steady pace. Amber means 10%
+or less left, or more than 15 percentage points behind that budget. `--` means
+unknown reset time. Expired windows disappear. Missing or ten-minute-old
+updates show **NO QUOTA DATA**, not a full bar. Spending, reviews and
+model-specific quotas are not included.
+
+**RESETS** on the Codex tile is the number of banked, manually redeemable
+resets, not the countdown for a quota window. The badge appears only when at
+least one reset is available. Zero, missing and ten-minute-old counts are hidden.
+`RESETS 99+` means more than 99. Shuniu reads `rateLimitResetCredits.availableCount` on the
+same `account/rateLimits/read` poll with `excludeResetCreditDetails: true`.
+It never redeems a reset. Claude Code's status line supplies scheduled reset
+timestamps but no banked count, so its tile has no badge.
+
+**Quick view toggle:** With plan limits enabled and Claude or Codex visible,
+hold any agent tile (including Herdr) for at least 0.6 seconds and release to
+hide usage across page two. Hold again to restore it. This works in all refresh
+modes, does not request a refresh or change polling, and resets on reboot.
+
+### Refresh mode
+
+With the companion connected and plan limits enabled, open **Settings → Status
+→ Agents → Codex Refresh** on the receiver. Tap to cycle through these saved modes:
+
+- **Auto + Tap** (default): poll every five minutes and allow a tap on either
+  quota tile on page two to request a refresh.
+- **Tap Only**: no startup or scheduled poll. Tap a quota tile to fetch.
+- **Auto Only**: poll every five minutes and ignore taps.
+
+The companion reads the saved mode before polling. It ignores taps during a
+request and for ten seconds after a request starts. The mode controls Codex only.
+Native Claude updates always come from
+Claude Code's status line; a tap cannot request a new Claude response.
+
+### Native sources (`--usage`)
+
+- **Codex**: have a signed-in `codex` executable on the companion's PATH.
+  On each poll Shuniu runs `codex app-server` and requests
+  `account/rateLimits/read` for the CLI's current account. Only windows with
+  an explicit duration are shown. No conversation or model request is started.
+  If unavailable, check the CLI version, account plan and service PATH.
+- **Claude Code**: connect the [status line](https://code.claude.com/docs/en/statusline)
+  once. Claude sends the available windows after its first API response on
+  supported plans. No Claude binary is launched by the companion. An idle
+  status line may need another update before limits reappear. If several
+  sessions report, the most recent quota snapshot wins; they aren't summed.
+
+For Claude Code on Linux/macOS **without an existing status line**, merge
+this key into your Claude settings. Replace the executable path. The redirect
+keeps the CLI's JSON delivery receipt out of the terminal status line.
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "/absolute/path/to/shuniu claude-usage >/dev/null"
+  }
+}
+```
+
+**Already have a status line?** Keep it. In a Bash wrapper, feed the same
+stdin to both commands and keep only the original command's output:
+
+```bash
+#!/usr/bin/env bash
+tee >(/absolute/path/to/shuniu claude-usage >/dev/null) | /absolute/path/to/existing-statusline
+```
+
+Use the wrapper as the status-line command. `shuniu claude-usage` filters
+stdin locally and sends only percentages and reset times over the same-user
+hooks endpoint. No raw input is logged or saved. The companion must be
+running with hooks available. Delivery is best effort. To undo, restore your
+original status-line command and turn off plan limits. Shuniu never edits
+agent settings or reads login files.
 
 ## Herdr, Claude and Codex
 

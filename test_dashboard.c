@@ -2,7 +2,34 @@
 #include "receiver/clock.h"
 #include "receiver/dashboard_state.h"
 #include <assert.h>
+static bool usage_hit(unsigned mask, bool tall, bool tray, int x, int y) {
+  return usage_gesture(mask, tall, tray, false, x, y, 599) == REFRESH_USAGE;
+}
 int main(void) {
+  for (unsigned mask = 0; mask <= SHOW_ALL; mask++) {
+    for (int flags = 0; flags < 8; flags++) {
+      bool tall = flags & 1, tray = flags & 2, hidden = flags & 4;
+      assert(usage_gesture(mask, tall, tray, hidden, 0, 0, 600) == -1);
+      for (int i = 0; i < 3; i++) {
+        if (!(mask & (1u << i))) continue;
+        struct agent_tile r = agent_tile(mask, i, tall, tray, !hidden);
+        int hold = (mask & (SHOW_CLAUDE | SHOW_CODEX)) ? TOGGLE_USAGE : -1;
+        int tap = !hidden && i && (mask & SHOW_CODEX) ? REFRESH_USAGE : -1;
+        assert(usage_gesture(mask, tall, tray, hidden, r.x, r.y, 599) == tap);
+        assert(usage_gesture(mask, tall, tray, hidden, r.x, r.y, 600) == hold);
+        assert(usage_gesture(mask, tall, tray, hidden, r.x+r.w-1, r.y+r.h-1, 1500) == hold);
+        assert(usage_gesture(mask, tall, tray, hidden, r.x+r.w, r.y, 600) == -1);
+      }
+    }
+  }
+  assert(usage_hit(SHOW_ALL, false, false, 200, 125) && usage_hit(SHOW_ALL, false, true, 421, 76));
+  assert(!usage_hit(SHOW_ALL, false, true, 200, 171) && !usage_hit(SHOW_ALL, false, false, 77, 120));
+  assert(usage_hit(SHOW_ALL, true, true, 100, 177) && usage_hit(SHOW_ALL, true, false, 140, 400));
+  assert(!usage_hit(SHOW_ALL, true, false, 140, 330) && !usage_hit(SHOW_ALL, true, true, 110, 340));
+  assert(!usage_hit(SHOW_CLAUDE, false, false, 220, 100));
+  assert(usage_hit(SHOW_CODEX, false, false, 220, 100));
+  assert(!usage_hit(SHOW_CODEX, false, false, 445, 100));
+  assert(provider_mask(0) == SHOW_ALL && provider_mask(0x80) == 0);
   assert(ambient_delay(0) == 45000 && ambient_delay(60000) == 30000);
   assert(ambient_delay(600000) == 45000);
   assert(!fresh(1, 0, 9000) && fresh(9000, 1, 9000) && !fresh(9001, 1, 9000));

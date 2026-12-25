@@ -78,6 +78,12 @@ static int load_angle(const char *key, size_t len, settings_read_cb read,
 }
 #include "preferences.h"
 static struct preferences prefs;
+atomic_t usage_mode = MODE_LOADING, usage_tap, usage_active;
+atomic_t host_providers = SHOW_ALL, local_providers = SHOW_ALL;
+static bool usage_hidden; // View only; leave companion polling and saved settings alone.
+static unsigned visible_agents(void) {
+  return atomic_get(&host_providers) & atomic_get(&local_providers);
+}
 static unsigned menu;
 atomic_t menu_request;
 #include "flush.inc"
@@ -294,6 +300,11 @@ static int tap(void) {
     if (!menu && page == PAGE_PAD && start_x < 86 && start_y >= CONTENT_END-31 && start_y < CONTENT_END)
       return 16;
     if (menu) return settings_hit(start_x, start_y);
+    if (page == PAGE_AGENTS && feed && atomic_get(&usage_active)) {
+      int action = usage_gesture(visible_agents(), TALL, tray, usage_hidden,
+                                 start_x, start_y, k_uptime_get_32() - started);
+      if (action >= 0) return action;
+    }
     int result =
         dashboard_hit(TALL, start_x, start_y, tray, page == PAGE_TYPING);
     return result == 9 && k_uptime_get_32() - started >= 750 ? 10 : result;
@@ -429,6 +440,9 @@ static void panel(void *a, void *b, void *c) {
   brightness = lights[prefs.light];
   settings_load_subtree_direct("panel/light1", load_light, NULL);
   settings_load_subtree_direct("panel/ambient1", load_idle_display, NULL);
+  settings_load_subtree_direct("panel/agents1", load_agents, NULL);
+  settings_load_subtree_direct("panel/usage1", load_usage_mode, NULL);
+  if (atomic_get(&usage_mode) == MODE_LOADING) atomic_set(&usage_mode, AUTO_TAP);
   settings_load_subtree_direct("panel/pad1", load_pad, NULL);
   battery_init(&history);
   settings_load_subtree_direct("panel/battery1", load_history, NULL);
@@ -536,6 +550,13 @@ static void panel(void *a, void *b, void *c) {
       idle = 0;
       atomic_set(&activity, k_uptime_get_32());
       redraw(touch);
+    }
+    if (i == TOGGLE_USAGE) {
+      usage_hidden = !usage_hidden;
+      i = -1;
+    } else if (i == REFRESH_USAGE) {
+      if (atomic_get(&usage_mode) != AUTO_ONLY) atomic_set(&usage_tap, 1);
+      i = -1;
     }
     if (i == 15 || i == 16) {
       change_pad(i == 15);

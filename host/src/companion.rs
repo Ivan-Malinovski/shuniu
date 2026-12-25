@@ -115,6 +115,9 @@ fn run(
     let mut latest = None;
     let mut events = Events::default();
     let mut deck = Cards::default();
+    let mut usage = crate::usage::Feed::default();
+    // Do not start a provider before the first dashboard exchange.
+    let mut allowed = None;
     let start = Instant::now();
     let mut next = start;
     let mut failed = false;
@@ -134,8 +137,17 @@ fn run(
                     clear |= cfg.options.now_playing;
                     deck = Cards::default()
                 }
-                if cfg.board != c.board || !c.options.agents {
-                    events = Events::default()
+                if cfg.board != c.board {
+                    allowed = None;
+                }
+                if cfg.board != c.board
+                    || !c.options.agents
+                    || cfg.options.providers() != c.options.providers()
+                {
+                    events = Events::default();
+                }
+                if cfg.board != c.board || !c.options.usage {
+                    usage = crate::usage::Feed::default();
                 }
                 cfg = c;
                 next = Instant::now();
@@ -172,19 +184,24 @@ fn run(
         let Some(b) = cfg.board.as_ref() else {
             continue;
         };
-        let opts = cfg.options;
+        let opts = cfg.options.restrict(allowed.unwrap_or(0));
+        let mask = opts.providers();
+        usage.restrict(mask);
         for (id, t, data) in results.try_iter() {
             sampling = false;
             if id == epoch {
                 latest = data.map(|v| (t, v))
             }
         }
+        if opts.usage && mask & telemetry::CLAUDE != 0 {
+            usage.receive_claude(&e);
+        }
         let rows = if opts.agents {
             events.poll(now, e)
         } else {
             vec![]
         };
-        if !sampling {
+        if !sampling && allowed.is_some() {
             sampling = sample.try_send((epoch, opts, Instant::now())).is_ok();
         }
         let mut packet = latest
@@ -193,6 +210,12 @@ fn run(
             .map(|(_, data)| data.clone())
             .unwrap_or_else(|| telemetry::report(None, [0; 2], [255; 3], &[]));
         telemetry::merge_hooks(&mut packet, &rows);
+        if opts.usage {
+            usage.append(&mut packet);
+        }
+        // Always advertise the host selection, not the intersection: a saved
+        // receiver choice must never enable a provider the host disabled.
+        telemetry::select_providers(&mut packet, cfg.options.providers(), mask);
         let mut packets = vec![packet, telemetry::clock()];
         if opts.cards {
             #[cfg(target_os = "linux")]
@@ -217,9 +240,41 @@ fn run(
         } else if clear {
             packets.push(vec![b'C', 1])
         }
-        let online = b.transmit(&packets).is_ok();
+        let online = b
+            .open()
+            .and_then(|mut device| {
+                for (index, packet) in packets.iter().enumerate() {
+                    device.send(packet)?;
+                    if index == 0 {
+                        let control = device.usage_control();
+                        // Older receivers have no selection reply in activity-only mode.
+                        let selected = control
+                            .map(|(_, _, m)| m)
+                            .or(allowed)
+                            .unwrap_or(telemetry::ALL);
+                        if allowed != Some(selected) {
+                            allowed = Some(selected);
+                            epoch += 1;
+                            latest = None;
+                            events = Events::default();
+                            usage.restrict(cfg.options.providers() & selected);
+                        }
+                        if let Some((mode, tap, enabled)) = control {
+                            if opts.usage
+                                && cfg.options.providers() & enabled & telemetry::CODEX != 0
+                            {
+                                usage.control(mode, tap);
+                            }
+                        }
+                    }
+                }
+                Ok(())
+            })
+            .is_ok();
         if online {
             clear = false
+        } else {
+            allowed = None;
         }
         if updates
             .send(Update {

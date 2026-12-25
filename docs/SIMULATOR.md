@@ -15,6 +15,13 @@ From the Shuniu checkout, `bash simulator/run.sh` builds and launches a local pr
 
 `simulator/model.c` substitutes fixtures for time, USB, BLE, settings writes and input. It includes the release renderer, not the private prototype artwork. This is a layout and redraw preview, **not** emulation of the RTOS, physical gestures, HID reports, display tearing, persistence or battery life. The Rust event loop owns the single-threaded C state. `window.c` handles SDL events and scaling; mouse coordinates are logical pixels.
 
+Set `SHUNIU_SIM_USAGE=1` to preview a three-hour plus weekly Claude plan and
+a weekly-only Codex plan with zero banked resets on page two. No account or usage helper is needed:
+
+```bash
+SHUNIU_SIM_USAGE=1 bash simulator/run.sh --ppm 1 0 0 19 0 1 0 > agents.ppm
+```
+
 ## Offline checks (C only)
 
 ```bash

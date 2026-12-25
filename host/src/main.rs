@@ -40,6 +40,15 @@ struct Args {
     agents: bool,
     #[arg(long)]
     cards: bool,
+    /// Disable Claude activity and plan limits, even when --agents or --usage is set.
+    #[arg(long)]
+    no_claude: bool,
+    /// Disable Codex activity and polling, even when --agents or --usage is set.
+    #[arg(long)]
+    no_codex: bool,
+    /// Show plan limits from Codex app-server and Claude Code status-line updates.
+    #[arg(long)]
+    usage: bool,
     /// Include local Linux MPRIS playback in Home cards.
     #[arg(long)]
     now_playing: bool,
@@ -172,7 +181,7 @@ const READS: &[&str] = &[
     "doctor",
 ];
 fn schema() -> Value {
-    let mut v = json!({"read":READS,"write":{"sleep":"Adaptive seconds 30..86400 or never","rotations":"comma-separated angles"},"local":["card ID TEXT [--ttl N]","notify TEXT","todos FILE","event AGENT STATE [SLOT]"],"other":["screenshot NEW.png","serve --device ID [--herdr --agents --cards --now-playing --wait-device]","boot --device ID --confirm-boot"],"options":{"power":"--wait 1..120","rotate":"--save"}});
+    let mut v = json!({"read":READS,"write":{"sleep":"Adaptive seconds 30..86400 or never","rotations":"comma-separated angles"},"local":["card ID TEXT [--ttl N]","notify TEXT","todos FILE","event AGENT STATE [SLOT]","claude-usage < status.json"],"other":["screenshot NEW.png","serve --device ID [--herdr --agents --usage --no-claude --no-codex --cards --now-playing --wait-device]","boot --device ID --confirm-boot"],"options":{"power":"--wait 1..120","rotate":"--save"}});
     v["touch"] = json!({"read":"touch status", "backup":"touch backup --device ID", "persistent":"touch precision|filter-0..filter-8|factory --device ID --confirm-touch"});
     for (key, _, choices) in p::WRITES {
         v["write"][key] = json!(choices)
@@ -183,6 +192,19 @@ fn local(a: &Args) -> Result<Value> {
     let args = &a.args;
     let ttl = a.ttl.unwrap_or(60);
     let card = match (a.command.as_str(), args.as_slice()) {
+        ("claude-usage", []) => {
+            use std::io::Read;
+            const MAX: u64 = 256 * 1024;
+            let mut input = Vec::new();
+            std::io::stdin().lock().take(MAX + 1).read_to_end(&mut input)
+                .map_err(|_| invalid("Could not read status line"))?;
+            if input.len() > MAX as usize { return Err(invalid("Status line too large")); }
+            let Some(msg) = shuniu::claude_usage(&input).map_err(|_| invalid("Invalid status line"))? else {
+                return Ok(json!({"delivery":"no-limits"}));
+            };
+            let sent = !a.dry_run && ipc::send(ipc::EVENTS, msg.as_bytes()).is_ok();
+            return Ok(json!({"delivery":if a.dry_run{"dry-run"}else if sent{"sent"}else{"offline"}}));
+        }
         ("event", [agent, state, ..]) if args.len() <= 3 => {
             let e = plugins::event(agent, state, args.get(2).map_or("default", String::as_str))
                 .map_err(|_| invalid("Invalid agent event"))?;
@@ -233,11 +255,11 @@ fn execute(a: Args) -> Result<Value> {
         || (a.wait.is_some() && cmd != "power")
         || (a.ttl.is_some() && !matches!(cmd, "card" | "notify"))
         || a.confirm_boot != (cmd == "boot")
-        || ((a.herdr || a.agents || a.cards || a.now_playing || a.wait_device) && cmd != "serve")
+        || ((a.herdr || a.agents || a.usage || a.no_claude || a.no_codex || a.cards || a.now_playing || a.wait_device) && cmd != "serve")
     {
         return Err(invalid("Invalid options; boot requires --confirm-boot"));
     }
-    if matches!(cmd, "card" | "notify" | "todos" | "event") {
+    if matches!(cmd, "card" | "notify" | "todos" | "event" | "claude-usage") {
         if a.device.is_some() {
             return Err(invalid("Local commands target the companion"));
         }
@@ -362,6 +384,9 @@ fn execute(a: Args) -> Result<Value> {
             let options = Options {
                 herdr: a.herdr,
                 agents: a.agents,
+                usage: a.usage,
+                no_claude: a.no_claude,
+                no_codex: a.no_codex,
                 cards: a.cards || a.now_playing,
                 now_playing: a.now_playing,
             };
