@@ -1,0 +1,45 @@
+name: Display board port
+description: Suggest an ESP32-S3 display, offer hardware testing or share a working port.
+title: '[Board] '
+body:
+  - type: markdown
+    attributes:
+      value: Search existing issues for your model first. Do not share BLE addresses, serial numbers, firmware dumps or private order links.
+  - type: input
+    id: model
+    attributes:
+      label: Board model and PCB revision
+      placeholder: Include the exact variant, not just the screen size.
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: How can you help?
+      options:
+        - I own this board and can test a port
+        - I can work on the firmware
+        - I have results from a port
+        - I am sharing a suggestion only
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Public links
+      description: Product listing, schematic, pinout or vendor demo. Which connector carries native USB data to the ESP32-S3?
+  - type: textarea
+    id: details
+    attributes:
+      label: Hardware details, if known
+      value: |
+        Flash / PSRAM:
+        Resolution and shape:
+        LCD controller and bus:
+        Touch controller and contact count:
+        BOOT / RESET access:
+  - type: textarea
+    id: results
+    attributes:
+      label: Results, if tested
+      description: Include the commit, OS, what worked, what failed and what you did not test.

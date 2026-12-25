@@ -1,5 +1,7 @@
 # Contributing to Shuniu
 
+**Have another ESP32-S3 display?** [Offer to test or start a board port](docs/BOARD-PORTS.md).
+
 The release targets the **Guition HMI W5 JC4827W543 IPS (ESP32-S3-N4R8)** on Linux. Lily58 is the tested keyboard layout. See [other ZMK splits](docs/MIGRATION.md#other-zmk-split-keyboards) for porting requirements. Start with the [architecture](docs/ARCHITECTURE.md). You do not need a receiver for UI work.
 
 - Run `bash tools/check-host.sh` and `bash simulator/run.sh --sanitize`. Use `bash simulator/run.sh` for visual checks. Include portrait and landscape comparisons for UI changes; explain intentional pixel changes before updating the golden digest.
