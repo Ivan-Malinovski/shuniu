@@ -1,0 +1,35 @@
+name: Personal receiver
+on:
+  workflow_dispatch:
+    inputs:
+      layout:
+        description: 'Layout JSON path in this repository, or default for Lily58'
+        default: default
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  receiver:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/receiver
+      - name: Build and encrypt for the owner
+        env:
+          LEFT_BLE: ${{ secrets.SHUNIU_LEFT }}
+          RIGHT_BLE: ${{ secrets.SHUNIU_RIGHT }}
+          SHUNIU_USB: ${{ vars.SHUNIU_USB }}
+          AGE_RECIPIENT: ${{ vars.SHUNIU_RECIPIENT }}
+          LAYOUT: ${{ inputs.layout }}
+        run: bash tools/personal-build.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: personal-receiver-${{ github.sha }}
+          path: work/receiver.tar.age
+          if-no-files-found: error
+          retention-days: 1

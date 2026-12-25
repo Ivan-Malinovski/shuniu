@@ -23,9 +23,16 @@ work/venv/bin/python -B tools/esp_blobs.py --download
 archives=$(mktemp -d "$PWD/work/sdk.XXXXXXXX")
 trap 'rm -rf -- "$archives"' EXIT
 sdk() {
-  curl -fLsS --retry 3 "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v0.17.4/$1" -o "$archives/$1"
-  echo "$2  $archives/$1" | sha256sum -c -
-  tar -xJf "$archives/$1" -C "$3"
+  local file="$archives/$1"
+  if [[ -n ${SHUNIU_SDK_CACHE:-} ]]; then
+    mkdir -p "$SHUNIU_SDK_CACHE"
+    file="$SHUNIU_SDK_CACHE/$1"
+  fi
+  if [[ ! -f $file ]]; then
+    curl -fLsS --retry 3 "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v0.17.4/$1" -o "$file"
+  fi
+  echo "$2  $file" | sha256sum -c -
+  tar -xJf "$file" -C "$3"
 }
 sdk zephyr-sdk-0.17.4_linux-x86_64_minimal.tar.xz a7258bf50c892c4669712b2aacdfcd5e303245bcf36cb458a296039a664594f5 work
 sdk toolchain_linux-x86_64_xtensa-espressif_esp32s3_zephyr-elf.tar.xz ed2c737bb12d6b68fc13590f9e3abae6c4bc0a7bdd4b06e6a024f56ab4acd231 work/zephyr-sdk-0.17.4

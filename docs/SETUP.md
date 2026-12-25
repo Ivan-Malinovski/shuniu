@@ -7,6 +7,8 @@ Use Linux x86-64. You need Bash, GCC, Git, curl, tar, xz, sha256sum and the devi
 3. For installation with a coding assistant, start with [AGENTS.md](../AGENTS.md).
 4. Open a terminal in the root directory of a new source checkout.
 
+To build on GitHub instead, see [Personal receiver](ACTIONS.md). You still need local tools to flash.
+
 ## Build without hardware
 
 For a display preview only, use the [simulator](SIMULATOR.md).

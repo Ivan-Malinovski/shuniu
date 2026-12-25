@@ -6,8 +6,12 @@ import re
 import subprocess
 import sys
 import tarfile
+import tomllib
 
-PREFIX = 'shuniu-v0.1.0/'
+from pathlib import Path
+
+VERSION = tomllib.loads(Path('host/Cargo.toml').read_text())['package']['version']
+PREFIX = f'shuniu-v{VERSION}/'
 REQUIRED = {'LICENSE', 'LICENSE.Apache-2.0', 'LICENSE.Arduino_GFX', 'LICENSE.zmk',
             'docs/NOTICES.md', 'docs/RELEASE-NOTES.md', 'README.md', 'AGENTS.md'}
 

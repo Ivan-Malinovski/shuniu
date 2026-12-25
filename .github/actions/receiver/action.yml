@@ -1,0 +1,16 @@
+name: Receiver dependencies
+description: Install build tools and bootstrap the pinned ESP32-S3 SDK
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      with:
+        python-version: '3.13'
+    - shell: bash
+      run: sudo apt-get update && sudo apt-get install -y device-tree-compiler libsdl2-dev age
+    - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ~/.cache/shuniu-sdk
+        key: sdk-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap.sh') }}
+    - shell: bash
+      run: SHUNIU_SDK_CACHE="$HOME/.cache/shuniu-sdk" bash tools/bootstrap.sh --download

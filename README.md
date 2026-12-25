@@ -35,6 +35,7 @@ A normal central-left Lily58 is **not** ready to pair as-is. [Read the setup and
 | Buy the right display and accessories | [Hardware checklist](docs/HARDWARE.md) |
 | Switch from a central half or nRF dongle | [Migration guide](docs/MIGRATION.md) |
 | Have a coding assistant guide installation | [Assistant runbook](AGENTS.md) |
+| Build on GitHub without the ESP32 SDK | [GitHub Actions](docs/ACTIONS.md) |
 | Try a build without touching hardware | [Build-only trial](docs/SETUP.md#build-without-hardware) |
 | Run the Linux tray or headless service | [Native Rust host](host/README.md) |
 | Enable the clock, system stats and agent updates at login | [Linux companion](docs/COMPANION.md#native-linux-login-service) |
