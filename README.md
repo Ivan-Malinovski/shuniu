@@ -15,7 +15,7 @@ Shuniu turns a 4.3-inch ESP32-S3 touchscreen into the Bluetooth central for a sp
   <img src="docs/previews/typing.png" width="48%" alt="Typing speed and Shunya on a split keyboard">
 </p>
 
-*Simulator captures using the firmware renderer, not photographs. [See the cat in motion](docs/previews/typing-cat.gif). Each half of the split keyboard moves its own paw. Tap the cat to switch between cream and silver.*
+*Simulator captures using the firmware renderer. [See the cat in motion](docs/previews/typing-cat.gif). Each half of the split keyboard moves its own paw. Tap the cat to switch between cream and silver.*
 
 **v0.1.0 · Linux · source only.** Tested on one Linux desk setup with a private test USB identity. [Read the release notes](docs/RELEASE-NOTES.md) before building. No universal firmware image, assigned product ID or automatic pairing wizard.
 
@@ -26,7 +26,7 @@ Shuniu turns a 4.3-inch ESP32-S3 touchscreen into the Bluetooth central for a sp
 | Host | Linux; keyboard and trackpad work without the companion |
 | Optional companion | Rust CLI, tray or foreground service for Linux, Windows and macOS (preview); clock, system stats, agents and plugin cards |
 
-A normal central-left Lily58 is **not** ready to pair as-is. [Read the setup and recovery guide](docs/SETUP.md) before touching either half. For a build-only trial, use [the smoke test](docs/SETUP.md#build-without-hardware). Never distribute devices using the shared private test ID.
+A normal central-left ZMK-split keyboard is **not** ready to pair as-is, although it is very easy. [Read the setup and recovery guide](docs/SETUP.md) before touching either half. For a build-only trial, use [the smoke test](docs/SETUP.md#build-without-hardware). Never distribute devices using the shared private test ID.
 
 ## Where to start
 
@@ -42,7 +42,7 @@ A normal central-left Lily58 is **not** ready to pair as-is. [Read the setup and
 | Diagnose a missing half, blank clock or touchpad issue | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | Port a layout or contribute code | [Architecture](docs/ARCHITECTURE.md) |
 
-**Example assistant prompt:** “Read `AGENTS.md` and assess my keyboard for Shuniu. Start with a read-only inventory. Tell me which devices would need changes, what to back up and how to roll back. Stop before downloads, writes or flashing.”
+**Example assistant prompt:** “Read `AGENTS.md` in https://github.com/Ivan-Malinovski/shuniu and assess my keyboard for Shuniu. Start with a read-only inventory. Tell me which devices would need changes, what to back up and how to roll back. Stop before writes or flashing.”
 
 ## Release scope
 
