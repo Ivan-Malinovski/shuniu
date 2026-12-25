@@ -33,6 +33,7 @@ A normal central-left ZMK-split keyboard is **not** ready to pair as-is, althoug
 | I want to… | Read |
 | --- | --- |
 | Buy the right display and accessories | [Hardware checklist](docs/HARDWARE.md) |
+| Follow compact display support or suggest a board | [Roadmap](ROADMAP.md) |
 | Switch from a central half or nRF dongle | [Migration guide](docs/MIGRATION.md) |
 | Have a coding assistant guide installation | [Assistant runbook](AGENTS.md) |
 | Build on GitHub without the ESP32 SDK | [GitHub Actions](docs/ACTIONS.md) |
