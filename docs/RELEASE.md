@@ -26,7 +26,7 @@ Run `bash tools/release-check.sh` after bootstrap from a reviewed checkout with 
 
 ## Verified locally
 
-- `bash tools/check-host.sh`: 27 Python tests including mocked flash and companion checks, 13 C programs and a [2,064-scene simulator gate](SIMULATOR.md) covering input delivery, geometry, touchpad, multitouch, repaint, shortcuts and dashboard state.
+- `bash tools/check-host.sh`: 32 Python tests including layout profiles, mocked flash and companion checks, 13 C programs and a [2,064-scene simulator gate](SIMULATOR.md) covering input delivery, geometry, touchpad, multitouch, repaint, shortcuts and dashboard state.
 - On 2026-12-22 a fresh dependency download verified both SDK archives and all seven ESP32-S3 libraries. Tests and two builds from staged source with an empty HOME, minimal PATH and synthetic profiles passed on Linux x86-64. Both fresh-workspace builds yielded SHA-256 `0ad99c8470a2d669c5dc04c8055be83ba6fd0e0c92acec26513c226c70bde1a4`.
 - The earlier locally installed dependency tree yielded `d789c2d794934aa1ba8918218dcb19eb0274443c5ed763c402a5434d151b51af` despite matching the Zephyr version string. The cause remains open. Do not claim cross-environment reproducibility or flash smoke-test images.
 - On 2026-12-23 the candidate enumerated on Linux with the private test ID. Both paired V2 halves reconnected; both press counters and Rust companion telemetry advanced. The GT911 returned the stock 480×272 table and then 1920×1088 with filter 0 after explicit CLI commands. This covers one existing installation, not first-time pairing, recovery or a permanent USB identity.

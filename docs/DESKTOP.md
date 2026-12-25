@@ -12,13 +12,41 @@ An optional tray or menu-bar companion. Typing, switching pointer modes and pair
 
 These are build targets, not claims of native testing or public binary downloads. Windows tests under Wine do not verify drivers. Both Mac architectures and Windows need physical testing.
 
-1. Plug in the receiver. Confirm typing from both halves **before** starting the app. Select the matching USB identity and serial suffix, then Connect. The public app targets Shuniu firmware only. It saves the selected identity locally and retries after reconnect. Forget clears that selection, not BLE bonds.
-2. Verify local time, CPU and memory. GPU is optional (NVIDIA CLI on Linux/Windows, unavailable on Mac). Keep typing while the companion is connected. If typing changes, quit the app and report the host OS and behavior, not your serial. Mac access requires shared HID mode; Windows targets the vendor collection, not the keyboard.
-3. Try pointer motion, taps, scrolling and portrait. If gestures fail, on the receiver choose **Settings → Swipe Pages → Touchpad Mode → Mouse**, or hold the center of the touchpad header for 0.6 seconds. Native uses the host digitizer driver; Mouse trades gestures for compatibility. No app needed.
-4. Display controls can open pages, rotate the screen and show/hide buttons. Commands need matching firmware. Unplug and reconnect; check that the clock resumes. Quit to verify standalone mode.
-5. Integrations are opt-in. Enable [Plugin cards](PLUGINS.md) before sending a test card. Enable Herdr only if its CLI is on the app's PATH (a login app may not inherit shell settings). Claude/Codex use same-user process hints plus optional [hooks](COMPANION.md). Hook scripts and example plugins require Python and the adjacent `local_ipc.py` module; the bundled app does not require external Python. Agent hooks are not installed automatically. Clock, aggregate activity, metrics and any card text go over USB, not prompt or conversation content.
+### Connect and test the application
 
-Closing hides the window if a tray is available. Use **Quit Shuniu** to exit. Start at login is off by default and bundle-only. Turn it off before moving/removing a bundle. It uses a per-user LaunchAgent on Mac, HKCU Run on Windows or XDG autostart on Linux. No system service is installed.
+1. Connect the receiver.
+2. Make sure that you can type with both halves before you start the application.
+3. Start the application.
+4. Select the matching USB identity and serial number suffix.
+5. Select **Connect**.
+6. Check the local time, CPU load and memory use.
+7. Type with the companion connected. If typing changes, stop the application. Report the operating system and symptoms, not the serial number.
+8. Test pointer movement, taps and scrolling in both orientations.
+9. If gestures fail, select **Settings → Touchpad → Mouse**. Alternatively, hold the center of the touchpad header for 0.6 seconds.
+10. Test the page, rotation and button controls with matching firmware.
+11. Disconnect and reconnect the receiver.
+12. Make sure that the clock updates again.
+13. Select **Quit Shuniu** to check operation without the companion.
+
+The application stores the selection and tries to connect again after USB reconnection. **Forget** clears the selection, not the BLE bonds. Use the Shuniu USB descriptors. macOS requires shared HID access. Windows uses the vendor collection, not the keyboard interface.
+
+GPU data is optional. The NVIDIA CLI supplies it on Linux and Windows. It is not available on macOS. Native mode uses the host digitizer driver. Mouse mode does not provide native gestures. Neither mode needs the application.
+
+### Optional integrations
+
+- Enable [Plugin cards](PLUGINS.md) before you send a test card.
+- Enable Herdr only if the application can find its CLI on `PATH`. Login applications can have a different `PATH`.
+- Configure [hooks](COMPANION.md) separately for Claude or Codex. The application does not install hooks automatically.
+- Keep `local_ipc.py` beside the Python hook and plugin scripts. These scripts need Python. The application bundle does not need an external Python installation.
+
+USB carries clock data, aggregate activity, system data and card text. It does not carry prompts or conversations.
+
+### Stop the application
+
+1. Before you move or remove a bundle, disable **Start at login**.
+2. Select **Quit Shuniu**. If the tray is available, closing the window only hides it.
+
+Automatic startup is off by default. Only bundles have this option. It uses a per-user LaunchAgent on macOS, HKCU Run on Windows or XDG autostart on Linux. It does not install a system service.
 
 ## Build locally
 

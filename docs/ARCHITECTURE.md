@@ -13,7 +13,7 @@ The display board runs the central and the UI on the same MCU. No additional nRF
 ## Trace a keypress
 
 1. The peripheral reports a position change. `tools/make_profile.py` converts two static random identities into a local header. `work/zapp/CMakeLists.txt` copies it into the build. The central filters devices and tracks each link and key subscription in `work/zapp/src/split/bluetooth/central.c`. Address matching and stored bonds are separate concerns.
-2. Split events enter the modified ZMK application. `receiver/receiver.overlay` selects the physical layout and includes `receiver/sofle58.keymap`. The receiver resolves layers and behaviors. `receiver/usb_next.c` implements USB HID integration; `receiver/shuniu_usb.c` initializes the device. `usb_identity.py` supplies the VID/PID used by `central.sh` and host discovery.
+2. Split events enter the modified ZMK application. `central.sh` adds `receiver/lily58.overlay` or a generated position-only overlay to `receiver/receiver.overlay`. For profiles, `tools/layout.py` reads the resolved Zephyr devicetree to validate bindings and generate layer names and Shunya data. The receiver resolves layers and behaviors. `receiver/usb_next.c` implements USB HID integration; `receiver/shuniu_usb.c` initializes the device. `usb_identity.py` supplies the VID/PID used by `central.sh` and host discovery.
 3. Physical presses update per-side counters. A separate 64-entry nonblocking queue sends press/release events to Shunya. The panel drains it on every page; overflow or left-link loss clears simulated held keys without modifying ZMK input. Typing speed uses a separate rolling count in `receiver/views.inc`. Changing the layout also requires checking position assumptions in the split transport and layer hints in the UI.
 
 ## Trace a touch or redraw
@@ -29,6 +29,6 @@ The native companion uses `host/src/companion.rs`, `telemetry.rs`, `protocol.rs`
 ## Change checklist
 
 - **New board:** check flash geometry, GPIO, USB, touch controller, display timings and power before any write. The generic build target alone does not establish compatibility.
-- **New keyboard:** compare the [migration requirements](MIGRATION.md), split service, matrix, position count, keymap and UI labels. A new profile alone does not port a layout.
+- **New keyboard:** compare the [migration requirements](MIGRATION.md), split service, matrix, position count, keymap and UI labels. A [layout profile](LAYOUTS.md) does not change peripheral firmware.
 - **New host field:** change sender, decoder, display and tests together; keep payloads bounded and aggregate-only.
 - **Validation:** start with `bash tools/check-host.sh`, then `bash tools/smoke.sh` with installed dependencies. Use [hardware checks](TROUBLESHOOTING.md#acceptance-checks) separately. Neither test command flashes a device.

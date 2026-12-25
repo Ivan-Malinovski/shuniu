@@ -1,10 +1,19 @@
 # Shuniu native host
 
-Two binaries, no Python or Qt runtime. Do not run two companions for one receiver. Disable login startup in the old app before migrating. Existing hooks and v1 cards use the same local protocols; receiver selection and integration preferences do **not** migrate automatically. No reflash needed for existing firmware commands.
+The native host includes a command-line interface (CLI) and a desktop application. Neither program needs Python or Qt.
+
+**CAUTION:** Use only one companion for each receiver. Before migration, disable automatic startup in the old application.
+
+The local protocols for hooks and v1 cards have not changed. Select the receiver and the integrations again after migration. You do not need to install new firmware for existing commands.
 
 ## Build from source
 
-This release includes source, not prebuilt applications. Use current stable Rust, Cargo and a system linker. The first build needs network access and several GB of free space. From the repository root on Linux:
+This release includes source files only. You need current stable Rust, Cargo and a system linker. The first build needs network access and several GB of free disk space.
+
+### Linux CLI and foreground service
+
+1. Open a terminal in the repository root directory.
+2. Run these commands in sequence:
 
 ```bash
 cd host
@@ -12,23 +21,73 @@ cargo build --locked --release --no-default-features --bin shuniu
 ./target/release/shuniu devices
 ```
 
-This builds the CLI and foreground service without the tray. Examples below assume `shuniu` is on your PATH; otherwise use `./target/release/shuniu`. For login startup, see the [Linux service guide](../docs/COMPANION.md#native-linux-login-service). The native host discovers receivers directly; the `SHUNIU_USB` and `SHUNIU_SERIAL` shell settings are for firmware tooling and Python helpers.
+This procedure does not build the tray application. If `shuniu` is not on `PATH`, use `./target/release/shuniu` in the examples.
+
+The native host detects receivers directly. Only the firmware tools and Python helpers need `SHUNIU_USB` and `SHUNIU_SERIAL`.
 
 ## Optional desktop app
 
-Run `cargo build --locked --release --bins` from `host/` instead. For development, run `cargo test --locked` there too.
+Use the procedure for your operating system. For development tests, run `cargo test --locked` in `host/`.
 
-* Linux: run `./target/release/shuniu-desktop --self-test`, then `./target/release/shuniu-desktop` as a normal user with [scoped hidraw access](../docs/SETUP.md#private-test-receiver). The tray uses StatusNotifierItem; the window also has controls.
-* Windows (experimental): install MSVC build tools and run `target\release\shuniu-desktop.exe` after building.
-* macOS (experimental): from `host/` in a writable checkout, use the app bundle script instead of the generic build. With current stable Rust (rustup) and Apple Command Line Tools installed, run `bash Start-Mac.command`. First build needs network access and several GB free. It builds for the Mac's current architecture, self-tests and opens a locally ad-hoc signed app. No notarization. For a permanent install use `bash Start-Mac.command --build-only`, copy `target/release/Shuniu.app` to Applications and launch there before enabling login. GUI login sessions may not have Herdr on PATH; use the terminal companion if necessary.
+### Linux
 
-Scan, select the receiver, Connect. Verify typing still works, clock and metrics update, then unplug/replug. Enable optional integrations individually. Use Settings → Touchpad → Mouse on recent receivers if native touchpad input fails. Power, cards and newer menus require matching firmware. No updater or automatic flashing.
+1. Use a standard user account with [access to the receiver](../docs/SETUP.md#private-test-receiver).
+2. In `host/`, run `cargo build --locked --release --bins` instead of the CLI build command.
+3. Run `./target/release/shuniu-desktop --self-test`.
+4. If the test passes, run `./target/release/shuniu-desktop`.
 
-The app remembers the USB identity (including serial) and opt-ins locally in `~/.shuniu/host.json`; don't publish that file. Forget disconnects and removes the selection. Start at login uses XDG autostart, a per-user LaunchAgent or HKCU Run. Disable it before moving/removing the app. Quit via the menu or window; closing with a tray hides it.
+The tray uses StatusNotifierItem. The application window also has controls.
+
+### Windows (experimental)
+
+1. Install the MSVC build tools.
+2. In `host/`, run `cargo build --locked --release --bins`.
+3. Run `target\release\shuniu-desktop.exe`.
+
+### macOS (experimental)
+
+1. Install current stable Rust with rustup and the Apple Command Line Tools.
+2. Open `host/` in a checkout with write access.
+3. For a test, run `bash Start-Mac.command`.
+
+The script builds for the local processor, does a self-test and opens the application. The local signature is ad hoc. The application is not notarized.
+
+For permanent installation:
+
+1. Run `bash Start-Mac.command --build-only`.
+2. Copy `target/release/Shuniu.app` to Applications.
+3. Start the application from Applications before you enable automatic startup.
+
+If the application cannot find Herdr on `PATH`, use the terminal companion instead.
+
+### Connect the receiver
+
+1. Select **Scan**.
+2. Select the correct receiver.
+3. Select **Connect**.
+4. Make sure that you can type with both halves.
+5. Make sure that the clock and system data change.
+6. Disconnect the receiver.
+7. Connect the receiver again.
+8. Check the clock again.
+9. Enable one optional integration at a time.
+
+If native gestures do not operate correctly, select **Settings → Touchpad → Mouse** on the receiver. Power controls, cards and menus need compatible firmware. The application does not install firmware.
+
+Keep `~/.shuniu/host.json` private. It contains the USB identity, serial number and selected options. **Forget** disconnects the receiver and removes the selection.
+
+Disable **Start at login** before you move or remove the application. This option uses XDG autostart, a per-user LaunchAgent or HKCU Run. To stop the application, select **Quit**. If a tray is available, closing the window only hides it.
 
 ## Linux release
 
-Use `shuniu devices` and pass the exact opaque ID to `shuniu serve --device ID --wait-device --herdr --agents --cards --now-playing`. All integrations are optional. The Linux-only `--now-playing` flag enables cards and samples MPRIS; the tray exposes it under Plugin cards. Do not start a second media publisher. Titles can appear in screenshots. The CLI and tray target the release USB descriptors, not legacy prototypes.
+For [automatic startup](../docs/COMPANION.md#native-linux-login-service), use the service instead of the tray.
+
+1. Run `shuniu devices`.
+2. Replace `ID` with the exact receiver ID.
+3. Remove the options for integrations that you do not need.
+4. Run `shuniu serve --device ID --wait-device --herdr --agents --cards --now-playing`.
+
+**NOTE:** The Linux `--now-playing` option enables cards and reads MPRIS data. Titles can appear in screenshots. Do not start a second media publisher. In the tray, use **Plugin cards**. The host requires the release USB descriptors, not the prototype descriptors.
 
 ## CLI
 

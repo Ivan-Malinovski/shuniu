@@ -12,7 +12,7 @@ The root MIT license applies to original Shuniu contributions only. Retain all u
 - `docs/logo.svg` and `docs/icon.svg` are original vector artwork created by Ivan Malinovski. Both use rectangles and groups with no linked images, scripts or font dependencies.
 - `receiver/lettering.h` contains a newly drawn 42-character 5×7 set for this release. No external font file is needed. The earlier prototype table lacked a recorded source and was excluded.
 - `receiver/themes/cabin.inc` and `receiver/themes/pets.inc` draw the scene and original two-coat cat Shunya with geometric primitives. The source tree does not include personal mascot sheets, their importer or generated frames.
-- The PNGs in `docs/previews/` are static simulator renders from this source, including a nearest-neighbor enlargement of the cat. The typing GIF uses simulated left and right presses and the same firmware drawing code. Prototype captures and video are excluded.
+- The PNGs in `docs/previews/` are static simulator renders from this source, including a nearest-neighbor enlargement of the cat. The typing GIF uses simulated left and right presses and the same firmware drawing code. The [gallery](GALLERY.md) includes two 3D concept renders of the Shuniu enclosure (`float.jpg` and `slot.jpg`), with prototype dashboards on their screens. These are separate from the simulator PNGs.
 
 ## Rust host
 

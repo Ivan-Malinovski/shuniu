@@ -8,7 +8,7 @@
 #define SLAP_LEFT 10 // the board sticks out past the cat, and the lines past that
 #define SLAP_HEAD 5  // room above for a jump
 #define SLAP_NAP 20000u
-struct smack { uint32_t stamp; int key; };  // stamp 0: never. key: 0..57
+struct smack { uint32_t stamp; int key; };  // stamp 0: never. key: ZMK position
 #define EDGE 0x0000
 static int slap_x, slap_y, slap_lean;
 
@@ -27,6 +27,14 @@ static void blob(int u, int v, int rx, int ry, int c) {
     sb(u - w, v + j, 2 * w + 1, 1, c);
   }
 }
+#ifdef SHUNIU_CUSTOM_LAYOUT
+#include "layout_generated.h"
+static void slap_cell(int key, int side, int *col, int *row) {
+  (void)side;
+  *col = layout_cells[key][1]; *row = layout_cells[key][2];
+}
+#else
+#define LAYOUT_COUNT 58
 // Lily58 position to column (0 outside .. 5 inside) and row (4 thumbs).
 static void slap_cell(int key, int side, int *col, int *row) {
   if (key < 36) { *row = key / 12; *col = key % 12; }
@@ -35,9 +43,10 @@ static void slap_cell(int key, int side, int *col, int *row) {
   if (side) *col = 11 - *col;
   *col = MAX(0, MIN(5, *col));
 }
+static const uint8_t slap_keys[6] = {14, 25, 26, 27, 24, 53};
+#endif
 // Game mode: only WASD, shift and space for a while. The cat gears up.
 enum { GW, GA, GS, GD, GSHIFT, GSPACE };
-static const uint8_t slap_keys[6] = {14, 25, 26, 27, 24, 53};
 static struct {
   struct smack hit[2];
   uint32_t since[6], last, stray_at, flip, aim_at;
@@ -62,7 +71,11 @@ static void slap_key(int key, bool down, uint32_t now) {
   int g = -1;
   for (int i = 0; i < 6; i++) if (slap_keys[i] == key) g = i;
   if (!down) { if (g >= 0) play.held &= ~BIT(g); play.last = now; return; }
+#ifdef SHUNIU_CUSTOM_LAYOUT
+  bool left = !layout_cells[key][0];
+#else
   bool left = key < 36 ? key % 12 < 6 : key < 50 ? key < 43 : key < 54;
+#endif
   if (now - play.last > 3000 && !play.held) play.run = play.moves = 0;
   if (now - play.stray_at > 4000) play.stray = 0;
   play.hit[!left] = (struct smack){now, key};
@@ -183,6 +196,7 @@ static void slap_board(int side, const struct limb *l, const struct smack *s, ui
       else if (game) for (int r = 0; r < (c > 1 ? 5 : 4); r++) {
         int k = SKY;              // only the keys that matter are lit
         for (int i = 0; i < 6; i++) {
+          if (slap_keys[i] >= LAYOUT_COUNT) continue;
           int gc, gr; slap_cell(slap_keys[i], 0, &gc, &gr);
           if (gc == c && gr == r) k = HELD(i) ? 0xffff : slap_rgb(c + r, now);
         }
@@ -364,7 +378,7 @@ static bool slap_cat(int x, int y, uint32_t now, bool force) {
 static void slap_events(void) {
   struct paw_event e;
   while (panel_paw(&e)) {
-    if (e.key < 58) slap_key(e.key, e.down, e.stamp);
+    if (e.key < LAYOUT_COUNT) slap_key(e.key, e.down, e.stamp);
     else if (e.key == PAW_LOST) {  // lost link or dropped release
       play.held = play.recent = play.paired = play.run = play.moves = 0;
     }

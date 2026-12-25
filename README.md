@@ -6,7 +6,7 @@
 
 **The center of your split keyboard.**
 
-[Display simulator](docs/SIMULATOR.md) · [Native Rust host](host/README.md) · [Control Shuniu from a terminal or coding agent](docs/CLI.md) · [Linux setup](docs/SETUP.md)
+[**Gallery**](docs/GALLERY.md) · [Display simulator](docs/SIMULATOR.md) · [Native Rust host](host/README.md) · [Control Shuniu from a terminal or coding agent](docs/CLI.md) · [Linux setup](docs/SETUP.md)
 
 Shuniu turns a 4.3-inch ESP32-S3 touchscreen into the Bluetooth central for a split ZMK keyboard. Plug it into a computer over USB and put it between the halves. It receives keystrokes, shows the active layer and battery levels, and doubles as a multitouch trackpad.
 
@@ -22,7 +22,7 @@ Shuniu turns a 4.3-inch ESP32-S3 touchscreen into the Bluetooth central for a sp
 | Part | Target |
 | --- | --- |
 | Receiver | **Guition HMI W5 JC4827W543 IPS (ESP32-S3-N4R8)** — the only display board tested. NV3041A LCD, GT911 capacitive touch. |
-| Keyboard | Two compatible Lily58 ZMK **peripheral** halves with known static random BLE addresses |
+| Keyboard | Two compatible ZMK **peripheral** halves with known static random BLE addresses. [Layout profiles](docs/LAYOUTS.md) support existing keymaps. Only Lily58 has been hardware-tested. |
 | Host | Linux; keyboard and trackpad work without the companion |
 | Optional companion | Rust CLI, tray or foreground service for Linux, Windows and macOS (preview); clock, system stats, agents and plugin cards |
 

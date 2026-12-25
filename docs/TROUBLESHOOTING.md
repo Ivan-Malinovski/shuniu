@@ -14,9 +14,22 @@ python3 -B panelctl.py status
 python3 -B panelctl.py metadata
 ```
 
-1. `links` is a bitmask: 0 neither, 1 left, 2 right, 3 both. A connected side may still lack its key subscription. Wait for `subL=1` and `subR=1`.
-2. In a scratch editor, press several ordinary letters on one half at a time. Compare `pressesL` and `pressesR` before and after. `framesL/R` alone do not prove typing. Verify cross-half Shift, layer keys, releases and touchpad exit.
-3. Unplug and reconnect the receiver, wait for subscriptions, then check `rememberedL=1`, `rememberedR=1`, `loaded=2`, `malformed=0` for the expected two-bond setup. Remembered flags reflect bond state before a connection, so initial pairing is not a persistence test. Repeat after a cold start.
+1. Check `links`. A value of `3` indicates two connections. `1` indicates left only, `2` right only and `0` no connections.
+2. Wait for `subL=1` and `subR=1`. A connection alone does not confirm a key subscription.
+3. Open an empty document in a text editor.
+4. Type several letters with each half separately.
+5. Run `python3 -B panelctl.py status` again.
+6. Make sure that `pressesL` and `pressesR` increased. The `framesL/R` counters alone do not prove key delivery.
+7. Test Shift across both halves.
+8. Check the layer keys and key releases.
+9. Exit the touchpad.
+10. Disconnect and reconnect the receiver.
+11. Wait for both subscriptions.
+12. Check for `rememberedL=1` and `rememberedR=1` in `status`.
+13. Check for `loaded=2` and `malformed=0` in `metadata` for a two-bond installation.
+14. Repeat the checks after a cold start.
+
+**NOTE:** The remembered flags show the bond state before connection. Initial pairing does not prove that the bonds persist.
 
 ## Symptoms
 
@@ -34,7 +47,7 @@ python3 -B panelctl.py metadata
 | Both links up but no input | Inspect subscriptions, then counters. A missing subscription calls for checking peripheral service compatibility. Advancing counters with wrong keys suggests the keymap or position transform. See [Migration](MIGRATION.md). |
 | Settings lost on power cycle | Record `loaded`, `malformed`, `store_rc` and `load_rc`. Check the flash layout against the intended firmware. Stop before changing partitions or erasing storage. |
 | No touchpad gestures | Open Touchpad with a three-finger tap. Check whether Linux identifies a touchpad versus a mouse (`libinput list-devices` if installed). Hold the pad's header outside EXIT for at least 600 ms to switch modes. Check desktop gesture settings. Tap EXIT to return. |
-| Screen looks rotated | Cog → Rotation → enable the desired angles, then Next angle. `python3 -B panelctl.py rotate 0 --preview` is temporary. Screenshots use the physical panel orientation. |
+| Screen looks rotated | Select **Settings → Display → Rotation**. Enable the necessary angles. Select **Rotate to**. `python3 -B panelctl.py rotate 0 --preview` is temporary. Screenshots use the physical panel orientation. |
 
 ## If the issue persists
 

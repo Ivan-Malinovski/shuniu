@@ -17,7 +17,7 @@ Explore the Hearth dashboard, swipe between pages, and try the Typing view. Shun
 ## Before connecting a keyboard
 
 - **Display:** Guition HMI W5 JC4827W543 IPS (ESP32-S3-N4R8). This is the only board tested.
-- **Keyboard:** two compatible Lily58 ZMK peripherals. A standard central-left build needs [migration](MIGRATION.md). No pairing wizard is included. Keep a working fallback keyboard and recovery images.
+- **Keyboard:** two compatible ZMK BLE peripherals. Lily58 is the tested default. Use [layout profiles](LAYOUTS.md) to reuse existing ZMK keymaps. [Other splits](MIGRATION.md#other-zmk-split-keyboards) can require changes. A standard central-left build needs [migration](MIGRATION.md). No pairing wizard is included. Keep a working fallback keyboard and recovery images.
 - **Receiver:** follow [setup](SETUP.md) and [USB policy](USB.md). No permanent product ID is assigned. Do not distribute test-ID devices or images.
 - **Optional host:** the [Rust companion](../host/README.md) adds clock, desktop metrics, agent status and plugin cards. Linux playback titles are opt-in. Windows and macOS are experimental.
 

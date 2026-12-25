@@ -5,7 +5,7 @@
 #include <stdint.h>
 struct paw_event {
   uint32_t stamp;
-  uint8_t key;   // Lily58 position, or PAW_LOST on left disconnect or overflow
+  uint8_t key;   // ZMK position, or PAW_LOST on left disconnect or overflow
   bool down;
 };
 #define PAW_LOST 255

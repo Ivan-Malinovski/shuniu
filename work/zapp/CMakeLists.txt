@@ -139,3 +139,7 @@ if(NOT SHUNIU_VID MATCHES "^[0-9a-f][0-9a-f][0-9a-f][0-9a-f]$" OR NOT SHUNIU_PID
   message(FATAL_ERROR "Configure an authorized USB identity using central.sh")
 endif()
 target_compile_definitions(app PRIVATE SHUNIU_VID=0x${SHUNIU_VID} SHUNIU_PID=0x${SHUNIU_PID})
+
+if(SHUNIU_CUSTOM_LAYOUT)
+  target_compile_definitions(app PRIVATE SHUNIU_CUSTOM_LAYOUT=1)
+endif()

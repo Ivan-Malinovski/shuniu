@@ -12,17 +12,33 @@ Agents and System return with the next dashboard packet. After nine seconds with
 
 ## Try it in a terminal
 
-Build the [native CLI](../host/README.md#build-from-source) first. As your desktop user, run `shuniu devices`. Replace `ID` with the exact ID of your receiver:
+1. Build the [native CLI](../host/README.md#build-from-source).
+2. As the desktop user, run `shuniu devices`.
+3. Replace `ID` with the exact receiver ID.
+4. Run the command below:
 
 ```bash
 shuniu serve --device ID
 ```
 
-Check that the clock updates. Stop with Ctrl+C. Add `--herdr`, `--agents`, `--cards` or `--now-playing` only for integrations you want. To use the Python reference instead, set the [USB environment](SETUP.md#private-test-receiver) and run `python3 -B assistants.py` from the repository root.
+5. Make sure that the clock changes.
+6. Press Ctrl+C to stop the companion.
+
+The options `--herdr`, `--agents`, `--cards` and `--now-playing` enable separate integrations.
+
+For the Python alternative, set the [USB variables](SETUP.md#private-test-receiver). Run `python3 -B assistants.py` from the repository root directory instead of the native service.
 
 ## Native Linux login service
 
-After verifying `shuniu serve` in the foreground, stop it. From `host/`, use `install -Dm755 target/release/shuniu ~/.local/bin/shuniu` for a new installation. Check for an existing executable or user unit first; preserve any previous setup. Use `~/.config/systemd/user/shuniu.service` with the exact ID from `shuniu devices` and only the integrations you want:
+**CAUTION:** Do not replace an existing program or service file without a backup.
+
+1. Complete the [terminal test](#try-it-in-a-terminal).
+2. Check for an existing executable and service file.
+3. Keep a copy of the previous configuration.
+4. For a new installation, run `install -Dm755 target/release/shuniu ~/.local/bin/shuniu` from `host/`.
+5. Create `~/.config/systemd/user/shuniu.service` from the example below.
+6. Replace `ID` with the exact receiver ID.
+7. Remove the options for integrations that you do not need.
 
 ```ini
 [Unit]
@@ -36,7 +52,18 @@ RestartSec=5
 WantedBy=default.target
 ```
 
-Disable any existing companion autostart first. Run `systemctl --user daemon-reload` and `systemctl --user enable --now shuniu.service`. Check `systemctl --user is-active shuniu.service` and advancing `shuniu metadata` stamps. To roll back, `systemctl --user disable --now shuniu.service` before resuming the previous companion. No receiver flash is needed for service changes.
+### Start and check the service
+
+1. Disable automatic startup for the previous companion.
+2. Stop the previous companion.
+3. Run `systemctl --user daemon-reload`.
+4. Run `systemctl --user enable --now shuniu.service`.
+5. Run `systemctl --user is-active shuniu.service`.
+6. Make sure that the result is `active`.
+7. Run `shuniu metadata` twice, several seconds apart.
+8. Make sure that `agent_stamp` increases.
+
+To restore the previous companion, first run `systemctl --user disable --now shuniu.service`. Then restore the previous configuration. You do not need to change the receiver firmware.
 
 ## Herdr, Claude and Codex
 

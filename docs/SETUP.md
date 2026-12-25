@@ -1,12 +1,22 @@
 # Shuniu developer setup
 
-Linux x86-64, Bash, GCC, Git, curl, tar, xz, sha256sum, device tree compiler (`dtc`), Python 3.13 with venv and pip. `uv` can locate an already-installed Python. Use a fresh checkout. Run commands from its root. The setup downloads large dependencies only with `--download`; check storage and get permission first. It installs no system packages. If interrupted, inspect the partial workspace; do not overwrite an existing one.
+Use Linux x86-64. You need Bash, GCC, Git, curl, tar, xz, sha256sum and the device tree compiler (`dtc`). Use Python 3.13 with `venv` and `pip`. The `uv` tool can find an existing Python installation.
 
-Check [hardware compatibility](HARDWARE.md) and [migration](MIGRATION.md) before planning a hardware install. For assistant-guided setup, start with [AGENTS.md](../AGENTS.md).
+1. Check [hardware compatibility](HARDWARE.md).
+2. Read the [migration procedure](MIGRATION.md).
+3. For installation with a coding assistant, start with [AGENTS.md](../AGENTS.md).
+4. Open a terminal in the root directory of a new source checkout.
 
 ## Build without hardware
 
-For just a UI preview, [run the simulator](SIMULATOR.md) instead. For the receiver build below, use a fresh source directory. Stop if a step fails; do not continue with an old image.
+For a display preview only, use the [simulator](SIMULATOR.md).
+
+**CAUTION:** The test image contains simulated addresses. Do not write this image to a receiver.
+
+1. Check the available disk space.
+2. Get approval for the large downloads before you use `--download`.
+3. Run the commands below one at a time.
+4. If a command fails, stop. Do not replace an existing workspace or use an old image.
 
 ```bash
 bash tools/check-host.sh
@@ -15,35 +25,97 @@ bash tools/bootstrap.sh --download  # fresh checkout; SDK, modules, radio librar
 bash tools/smoke.sh                 # disposable build, no flashing
 ```
 
-The smoke test checks tracked module revisions against `tools/modules.lock` and validates seven ESP libraries. The manual Receiver preview workflow runs the offline checks and fresh bootstrap without publishing an image. The smoke test uses synthetic addresses and a shared test ID. It deletes only its own temporary directory. The fresh-download workflow was tested locally with an empty HOME and minimal PATH on Linux x86-64. See [verification limits](RELEASE.md). Use the included modified `work/zapp`, not upstream ZMK or its inherited west manifest.
+The setup script does not install system packages. Only `--download` starts the dependency downloads.
+The smoke test checks the revisions in `tools/modules.lock` and seven ESP libraries. It removes its temporary directory after the test.
+The manual Receiver preview workflow does not publish an image. See [verification limits](RELEASE.md) for the clean installation tests.
+
+Use the modified application in `work/zapp`. Do not substitute upstream ZMK or use the inherited west manifest.
 
 ## Before touching hardware
 
-1. Confirm **Guition HMI W5 JC4827W543 IPS (ESP32-S3-N4R8)** (NV3041A, GT911, 4 MiB; only tested receiver) and two **already compatible** Lily58 peripherals. Verify each half's shield, matrix, static random address and split service. Both need `CONFIG_ZMK_SPLIT_ROLE_CENTRAL=n`. A stock left central needs separate peripheral firmware. This repository does not build the halves. Stop on unknown hardware, missing addresses or a different layout.
-2. Have another input device ready. Preserve the old dongle, bonds, known-good images, partition information and checksums. A new profile does not transfer a bond. If changing half firmware or bonds is necessary, agree on migration and rollback first. Never erase settings as a troubleshooting shortcut.
-3. Review `receiver/receiver.overlay`, `receiver/sofle58.keymap` and the layer hints. Select a [USB identity](USB.md). Get the board serial from its ROM USB serial (remove colons). Verify the intended board by unplugging/replugging. Do not select by USB port alone.
+The supplied configuration is for Lily58. For a different keyboard, do the [compatibility checks](MIGRATION.md#other-zmk-split-keyboards) first.
+
+**CAUTION:** Stop if the hardware, layout or addresses do not match. Do not erase settings to correct a connection fault.
+
+1. Make sure that the receiver is a Guition HMI W5 JC4827W543 IPS (ESP32-S3-N4R8).
+2. Check for an NV3041A display controller, a GT911 touch controller and 4 MiB of flash memory.
+3. Check the shield, matrix, static random BLE address and split service on each half.
+4. Make sure that both halves use `CONFIG_ZMK_SPLIT_ROLE_CENTRAL=n`.
+5. If a half operates as a central, follow [Migration](MIGRATION.md). This repository does not build firmware for the halves.
+6. Prepare a second input device.
+7. Keep the old dongle, bonds, firmware images, partition data and checksums.
+8. Agree on a recovery procedure before you change firmware or bonds.
+9. Check the default `receiver/sofle58.keymap` or prepare a [layout profile](LAYOUTS.md).
+10. Select a [USB identity](USB.md).
+11. Remove the colons from the ROM USB serial number.
+12. Disconnect the receiver, then reconnect it to confirm its identity. Do not use the port alone for identification.
 
 ## Private test receiver
+
+**CAUTION:** Use `SHUNIU_USB=test` only for private tests. Do not distribute devices or firmware with this ID.
+
+Replace the serial number and the two address placeholders before you run these commands. Put the left address first.
 
 ```bash
 export SHUNIU_USB=test  # shared private test ID only, never distribute
 export SHUNIU_SERIAL='REPLACE_WITH_12_HEX_DIGITS'
 python3 -B tools/make_profile.py LEFT RIGHT  # replace with C2:11:22:33:44:55 format
-bash central.sh
+bash central.sh  # for a custom layout, use: bash central.sh profiles/layout.json
 sha256sum work/central/zephyr/zmk.bin
 python3 -B usb_identity.py --rules
 ```
 
-Keep `profiles/local.h` private. Git ignores it and the profile generator never overwrites it. The generator validates static random address format and converts display order to Zephyr byte order. The rules command prints serial-scoped Linux access rules; it installs nothing. Review with your administrator before installation (e.g. `70-shuniu.rules` before seat rules), then reconnect. Set the same environment in each shell. Rebuild whenever the profile or USB identity changes.
+Keep `profiles/local.h` private. Git ignores this file. The generator does not replace an existing profile.
+It checks the static random address format and converts the addresses to Zephyr byte order. It does not transfer bonds.
+
+1. Ask your administrator to check the serial-specific Linux access rules that `--rules` prints.
+2. After approval, install the rules before the seat rules, for example as `70-shuniu.rules`.
+3. Reconnect the receiver.
+4. Set the same USB variables in each terminal that uses the firmware tools.
+5. If the profile or USB identity changes, build the firmware again.
 
 ## Flash only with explicit permission
 
-Check the build result, identity and checksum first. Set `APPROVED_SHA256` to the exact 64 lowercase hex digits approved by the owner, not a fresh lookup at flash time. The watcher requires a matching successful `central.sh` build receipt and rechecks the image after waiting. `bash watch-flash.sh` without arguments only waits for ROM mode. For an approved write, **start `bash watch-flash.sh --flash "$APPROVED_SHA256"` before entering ROM mode**. Existing matching Shuniu firmware can enter ROM automatically. For first install, hold BOOT, tap RESET and release BOOT. The watcher writes the receiver image at offset zero, not the halves. It may prompt for port access. Stop on an identity mismatch; never bypass the check.
+**CAUTION:** The script writes the receiver image at offset zero. Do not use it for the keyboard halves.
+
+1. Check the build result, receiver identity and image checksum.
+2. Get the owner's approval for this receiver and this image.
+3. Set `APPROVED_SHA256` to the approved checksum (64 lowercase hexadecimal digits). Do not substitute a newly calculated value.
+4. Before you enter ROM mode, run `bash watch-flash.sh --flash "$APPROVED_SHA256"`.
+5. If the receiver does not enter ROM mode automatically, use this sequence:
+   1. Hold BOOT.
+   2. Press and release RESET.
+   3. Release BOOT.
+6. If the identity or checksum does not match, stop. Do not bypass the checks.
+7. If the system requests port access, check the device before you approve access.
+8. Wait for the script to confirm the write and detect the keyboard.
+
+**NOTE:** The script checks the build receipt and image checksum again after the wait. Without arguments, `bash watch-flash.sh` only waits for ROM mode.
 
 ## Verify and recover
 
-Run `python3 -B panelctl.py status`. Require `links=3`, `subL=1`, `subR=1`. Type on each side and run it again to confirm both press counters advance. Reconnect USB, wait for subscriptions, then check `rememberedL=1` and `rememberedR=1` in `status`. Use `python3 -B panelctl.py metadata` for `loaded=2` and `malformed=0`. If one half is missing, verify power and tap its reset once. For recovery use only an approved image and matching partition layout after checking its checksum. Do not substitute someone else's backup.
+1. Run `python3 -B panelctl.py status`.
+2. Check for `links=3`, `subL=1` and `subR=1`.
+3. Press keys on each half.
+4. Run the status command again.
+5. Make sure that both press counters increase.
+6. Disconnect and reconnect the USB cable.
+7. Wait for both subscriptions.
+8. Run the status command again.
+9. Check for `rememberedL=1` and `rememberedR=1`.
+10. Run `python3 -B panelctl.py metadata`.
+11. Check for `loaded=2` and `malformed=0`.
 
-The keyboard and trackpad should work without any service. For time and telemetry, [try the Rust companion](COMPANION.md#try-it-in-a-terminal). Verify the clock and reconnect on another USB port. Use `python3 -B panelctl.py rotations --allow 180 270` to restrict the rotation cycle. Optional screenshots require Pillow in the host Python environment. The `work/` output folder is ignored except for the modified application.
+If a half does not connect, check its power supply. Press its reset button once. If the fault continues, see [Troubleshooting](TROUBLESHOOTING.md).
 
-For login autostart and lifecycle hooks, see [Companion](COMPANION.md). For missing links or a blank clock, see [Troubleshooting](TROUBLESHOOTING.md).
+**CAUTION:** For recovery, use only an approved image with the correct checksum and partition layout. Do not use a backup from another device.
+
+### Optional checks
+
+- Test the keyboard and touchpad without the companion.
+- To check the clock and telemetry, [start the Rust companion](COMPANION.md#try-it-in-a-terminal).
+- Reconnect the receiver to a different USB port.
+- To restrict rotation to two angles, run `python3 -B panelctl.py rotations --allow 180 270`.
+- For Python screenshots, install Pillow in the host Python environment.
+
+Git ignores the output in `work/` except for the modified application. For automatic startup and hooks, see [Companion](COMPANION.md).

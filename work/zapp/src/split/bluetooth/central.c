@@ -600,8 +600,8 @@ static uint8_t split_central_notify_func(struct bt_conn *conn,
                 uint32_t position = (i * 8) + j;
                 bool pressed = slot->position_state[i] & BIT(j);
                 int idx = peripheral_slot_index_for_conn(conn);
-                if (position < 58) paw_push(position, pressed);
-                if (pressed && idx >= 0 && idx < 2 && position < 58) {
+                if (position < ZMK_KEYMAP_LEN) paw_push(position, pressed);
+                if (pressed && idx >= 0 && idx < 2 && position < ZMK_KEYMAP_LEN) {
                     if (side >= 0 && side < 2) {
                         atomic_inc(&presses_by_side[side]);
                         atomic_cas(&wake_record[side][4], 0, k_uptime_get_32());
@@ -610,10 +610,7 @@ static uint8_t split_central_notify_func(struct bt_conn *conn,
                         if (atomic_get(&power_mode) == ADAPTIVE && atomic_get(&adaptive_latency) != 30)
                             k_sem_give(&signal_wake);
                     }
-                    // Lily58: three 12-key rows, one 14-key row, eight thumbs.
-                    bool left = position < 36 ? position % 12 < 6 :
-                                position < 50 ? position < 43 : position < 54;
-                    sides[idx] = left ? 1 : 2;
+                    sides[idx] = slot_side[index];
                 }
             }
         }

@@ -20,7 +20,13 @@ static void sample_speed(void) {
   wpm = MIN(999, (sum * 12 + 2) / 5);
 }
 static const char *layer_name(int l) {
+#ifdef SHUNIU_CUSTOM_LAYOUT
+  static char short_name[8];
+  snprintk(short_name, sizeof(short_name), "%.7s", (unsigned)l < ARRAY_SIZE(layout_names) ? layout_names[l] : "LAYER");
+  return short_name;
+#else
   return l == 2 ? "SYMBOLS" : l == 1 ? "NAV" : "BASE";
+#endif
 }
 // A negative value encodes elapsed minutes; wall time includes packed date bits.
 static int display_time(void) {
@@ -224,9 +230,11 @@ static void layers_view(void) {
   int flags = repaint ? 15 : mods ^ m;
   previous = l;
   mods = m;
+#ifndef SHUNIU_CUSTOM_LAYOUT
   const char *hint[] = {"MO 1  NAV", "F1-F12   ARROWS", "ARROWS   ALTGR"};
   const char *hint2[] = {"HOLD ENTER  SYMBOLS", "VOLUME   DELETE",
                          "PUNCTUATION"};
+#endif
   const char *mod[] = {"CTL", "SFT", "ALT", "GUI"};
   int y = TALL ? 67 : 47;
   if (changed) {
@@ -235,10 +243,18 @@ static void layers_view(void) {
     box(TALL ? 14 : 238, TALL ? 144 : 53, 228, 14, BG);
     box(TALL ? 14 : 238, TALL ? 172 : 78, 228, 14, BG);
     text(12, y, layer_name(l), 5, INK);
+#ifdef SHUNIU_CUSTOM_LAYOUT
+    char info[20];
+    snprintk(info, sizeof(info), "LAYER %d OF %d", l+1, (int)ARRAY_SIZE(layout_names));
+    text(TALL ? 14 : 238, TALL ? 144 : 53, info, 2, AMBER);
+    if ((unsigned)l < ARRAY_SIZE(layout_names) && strlen(layout_names[l]) > 7)
+      text(TALL ? 14 : 238, TALL ? 172 : 78, layout_names[l], 2, DIM);
+#else
     if (l >= 0 && l < 3) {
       text(TALL ? 14 : 238, TALL ? 144 : 53, hint[l], 2, AMBER);
       text(TALL ? 14 : 238, TALL ? 172 : 78, hint2[l], 2, DIM);
     }
+#endif
   }
   for (int i = 0; i < 4; i++) {
     if (!(flags & BIT(i)))

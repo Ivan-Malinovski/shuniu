@@ -1,8 +1,16 @@
 # Shuniu cards v1
 
-Native option: enable Plugin cards in [Rust Desktop](../host/README.md) or start `shuniu serve --device ID --cards`. Run `shuniu card todos "TODO: PRINT CASE" --ttl 120`, `shuniu todos tasks.md` or `shuniu card todos ''`. The Python helpers below work unchanged against the same v1 endpoints.
+### Send a card with the native companion
 
-Run the [Linux companion](COMPANION.md) or enable Plugin cards in [Desktop](DESKTOP.md), and firmware with card support. From the same desktop account:
+1. Enable **Plugin cards** in the [Rust application](../host/README.md). Alternatively, run `shuniu serve --device ID --cards` with your receiver ID.
+2. From the same user account, run `shuniu card todos "TODO: PRINT CASE" --ttl 120`.
+3. Check the Home page during the next card interval.
+4. To show the number of open tasks from a Markdown file, run `shuniu todos tasks.md`.
+5. To remove the card, run `shuniu card todos ''`.
+
+### Python alternative
+
+Use firmware with card support. Start the [Linux companion](COMPANION.md) or enable **Plugin cards** in the [desktop application](DESKTOP.md). Use the same user account for the commands below. The Python helpers use the same v1 endpoints.
 
 ```sh
 python3 shuniu_cards.py todos 'TODO: PRINT CASE' --ttl 120

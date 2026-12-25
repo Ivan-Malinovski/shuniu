@@ -6,10 +6,31 @@ Use `python3 shuniu.py` from this source directory (Python 3.10+). Linux uses th
 
 ## Agent workflow
 
-1. `python3 shuniu.py schema` lists commands and allowed values offline. `python3 shuniu.py page touchpad --dry-run` validates without opening USB.
-2. `python3 shuniu.py devices` returns opaque IDs, not serial numbers. Select the intended device; never guess when multiple receivers are present. `--device ID` is optional for reads when only one matches and mandatory for writes. Refuse ambiguous identities.
-3. Run `python3 shuniu.py status --device ID` twice, with a few presses on each half between reads. Check `connected`, `subscribed` and increasing `presses`. `performance` reports the latest LCD transfer and count on updated firmware. `policy` reads the requested profile, latency and each half's reported BLE timing and ACK state.
-4. Check exit status and parse the single JSON line on stdout (`v:1`, `ok` boolean, `error` on failure). Ignore unknown keys. `--help` is human-readable. Run one command at a time; don't overlap a screenshot or flash. Retry a busy read with bounded backoff. Never assume a failed write did nothing. No shell evaluation of JSON or device output.
+### Select and check the receiver
+
+1. Run `python3 shuniu.py schema` to see the available commands.
+2. Run `python3 shuniu.py page touchpad --dry-run` to check the syntax without USB access.
+3. Run `python3 shuniu.py devices`.
+4. Select the correct receiver. If you cannot identify it, stop.
+5. Replace `ID` with the receiver ID, not its serial number.
+6. Run `python3 shuniu.py status --device ID`.
+7. Press several keys on each half.
+8. Run `python3 shuniu.py status --device ID` again.
+9. Check `connected` and `subscribed` for each half.
+10. Make sure that `presses` increased on each half.
+
+### Command requirements
+
+- Specify `--device ID` for each write. For a read, omit the ID only if exactly one receiver matches.
+- Run one command at a time. Do not run commands during a screen capture or firmware installation.
+- Check the exit code and the JSON response. A single command returns one line with `v:1`, `ok` and, on failure, `error`.
+- Ignore unknown fields. Do not execute device output or JSON as shell code.
+- If a read fails because the device is busy, increase the delay between attempts. Limit the number of attempts.
+- After a failed write, check the device state before you try again. A write can take effect without confirmation.
+
+Use `--help` for instructions. On compatible firmware, `performance` reports the latest LCD transfer and its count.
+
+### Examples of write commands
 
 ```sh
 python3 shuniu.py page touchpad --device ID
@@ -108,13 +129,20 @@ the actual disconnected state. A receiver reboot clears this inference.
 
 ### Battery comparison (Bash + jq)
 
-Run `bash tools/battery-sample.sh /path/to/shuniu 480 > adaptive.jsonl` on
-an unplugged pair. Repeat under Balanced on a comparable workday. Leave the
-receiver plugged in. The script does not change policy. Compare the same
-half over matched starting charge, elapsed time, activity and sleep time.
-Exclude charging, test mode, gaps and reboots. Track how often actual latency
-matches target; don't infer discharge at a requested value from an ACK.
-Report percentage points per hour over multiple days; not a current meter.
+The script reads the policy. It does not change it.
+
+1. Keep the receiver connected to USB.
+2. Disconnect both halves from their chargers.
+3. Select Adaptive mode.
+4. Run `bash tools/battery-sample.sh /path/to/shuniu 480 > adaptive.jsonl`.
+5. On a similar day, select Balanced mode.
+6. Repeat the test. Use a different output file.
+7. Compare the same half at similar initial charge, test duration, activity and sleep time.
+8. Exclude periods with charging, test mode, missing samples or restarts.
+9. Compare the actual latency with the target. An acknowledgement does not confirm the negotiated value.
+10. Report the change in percentage points per hour over several days.
+
+This procedure does not measure electrical current.
 
 ### Display and BLE skip
 
@@ -128,9 +156,40 @@ BLE Skip (portrait: Skip) counts connection events that may be skipped, not inpu
 
 The receiver reads the controller at boot. Neither boot nor the companion changes it. Only the tested GT911 product and stock calibration fingerprint are eligible. Unknown configurations and older firmware cannot use the write path. These settings persist on the controller, not in ZMK. They affect the whole touchscreen. Use stable USB power and keep another input device available.
 
-1. Run `shuniu devices`, then `shuniu touch status --device ID`. Require `recognized` and `profiles_supported`. Factory is 480×272, filter 8, 10 ms.
-2. On stock settings run `shuniu touch backup --device ID`. Keep `~/.shuniu/touch-ID.bak` private and backed up. It binds the original 186 bytes and SHA-256 to that receiver ID. Existing backups are verified, never replaced. Restore stock before changing USB identity or downgrading firmware.
-3. With explicit approval, lift all fingers and run `shuniu touch precision --device ID --confirm-touch` (1920×1088, filter 0, nominal 7 ms). This increases coordinate granularity, not screen resolution or guaranteed physical accuracy. If jitter appears, `touch filter-4` with the same flags selects a stronger filter. Values 0–8 are accepted; only 0 and 4 have been tried on the prototype.
-4. To revert use `shuniu touch factory --device ID --confirm-touch`. Check status again after reconnecting. Never script repeated writes. A dry run validates syntax only.
+### Check the controller and save the original configuration
+
+1. Run `shuniu devices`.
+2. Replace `ID` with the correct receiver ID.
+3. Run `shuniu touch status --device ID`.
+4. Make sure that `recognized` and `profiles_supported` are true. If not, stop.
+5. Check the factory values: 480×272, filter 8 and 10 ms.
+6. With the factory configuration active, run `shuniu touch backup --device ID`.
+7. Make sure that `backup_verified` is true.
+8. Keep a private copy of `~/.shuniu/touch-ID.bak`.
+
+The backup contains the original 186 bytes, the SHA-256 value and the receiver ID. The CLI checks an existing backup. It does not replace it.
+
+### Change the touch profile
+
+**CAUTION:** Do not use a backup from another board. Restore the factory configuration before you change the USB identity or install older firmware.
+
+1. Get approval for the change.
+2. Remove all fingers from the display.
+3. Run `shuniu touch precision --device ID --confirm-touch`.
+4. Check for 1920×1088, filter 0 and a nominal period of 7 ms.
+5. If the pointer moves with a stationary finger, try `shuniu touch filter-4 --device ID --confirm-touch`.
+
+This profile gives smaller coordinate steps. It does not change the screen resolution or guarantee better accuracy. The controller accepts filters 0–8. Tests on the prototype used only 0 and 4.
+
+### Restore the factory configuration
+
+1. Get approval to restore the configuration.
+2. Remove all fingers from the display.
+3. Run `shuniu touch factory --device ID --confirm-touch`.
+4. Reconnect the receiver.
+5. Run `shuniu touch status --device ID`.
+6. Check the factory values again.
+
+Do not automate repeated writes. A dry run checks only the syntax.
 
 All changes require a matching factory backup in the CLI. The receiver accepts preset numbers only, checks the current table and contact state, verifies readback and attempts the prior profile once on failure. A failed recovery disables changes until restart. If a command times out, check status first. On missing backup, unknown calibration or unreadable status, stop; don't substitute another board's backup. A generation counter rejects stale requests; it is not authentication. Restrict hidraw permissions to trusted users.

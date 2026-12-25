@@ -35,6 +35,7 @@ bash tools/bootstrap.sh
 bash tools/check-host.sh
 bash simulator/run.sh --sanitize
 SDL_VIDEODRIVER=dummy bash simulator/run.sh --test
+bash tools/smoke.sh --layouts >"$scratch/layouts.log" 2>&1 || { tail -30 "$scratch/layouts.log"; exit 1; }
 for n in 1 2; do
   bash tools/smoke.sh >"$scratch/build-$n.log" 2>&1 || { tail -30 "$scratch/build-$n.log"; exit 1; }
   tail -1 "$scratch/build-$n.log" | awk '{print $1}' >"$scratch/hash-$n"
