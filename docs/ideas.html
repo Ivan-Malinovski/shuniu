@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feature wishlist · Shuniu</title>
+<style>
+:root { color-scheme:dark; --bg:#10151d; --panel:#191f2a; --line:#303845; --text:#f4f3ee; --muted:#acb8ca; --accent:#ffba82; --mint:#89e1cb; --mono:ui-monospace,'Liberation Mono',monospace }
+* { box-sizing:border-box }
+body { margin:0; color:var(--text); background:var(--bg); font:15px/1.5 system-ui,sans-serif }
+h1,h2,h3,p { margin:0 }
+button,input,select,textarea { font:inherit; color:inherit }
+button,select { cursor:pointer; background:none; border:none; padding:0 }
+button:disabled { cursor:default; opacity:.55 }
+:focus-visible { outline:3px solid #9edaff; outline-offset:3px }
+[hidden] { display:none !important }
+.wrap { max-width:1192px; margin:auto; padding-inline:36px }
+.flex,.btn,.brand,.bar,.tools,.section-title,.category,.eyebrow { display:flex; align-items:center; gap:10px }
+.bar,.tools,.section-title { justify-content:space-between }
+.icon { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; flex:none }
+header { position:sticky; top:0; z-index:4; background:var(--bg); border-bottom:1px solid var(--line) }
+.bar { height:74px }
+.brand { font-size:22px; letter-spacing:-.7px; font-weight:750 }
+.brand svg { width:36px; height:36px }
+.model,.eyebrow,.overline,.count { font:600 12px/1.4 var(--mono); letter-spacing:1.3px; text-transform:uppercase }
+.model { margin-left:8px; padding-left:18px; border-left:1px solid #424e5b; color:var(--muted); letter-spacing:.6px }
+.btn { min-height:40px; font-size:14px; font-weight:600; padding:8px 15px; border:1px solid #404957; border-radius:9px; gap:8px; justify-content:center }
+.btn:not(:disabled):hover,.category:hover,.detail:hover { background:#252e3b }
+.btn[aria-pressed=true] { border-color:var(--mint); color:var(--mint) }
+.primary { background:var(--accent); color:#27190f; border-color:transparent }
+.primary:not(:disabled):hover { background:#ffd0a4 }
+#total { min-width:21px; padding:1px 5px; background:#34404f; border-radius:6px; font:600 13px/1.45 var(--mono) }
+.hero { position:relative; isolation:isolate; overflow:hidden; background:#20293d; margin:30px 0 34px; padding:35px 40px 38px; border-radius:18px; box-shadow:inset 0 0 0 1px #ffffff12 }
+#scene { position:absolute; z-index:-2; right:0; top:0; width:62%; height:100%; image-rendering:pixelated }
+.hero:before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#20293d 0% 38%,transparent 68%) }
+.eyebrow { color:var(--accent); font-size:12px }
+.eyebrow:before { content:''; width:7px; height:7px; background:currentColor; box-shadow:4px 4px #a66559; margin:0 4px 3px 0 }
+h1 { font-size:clamp(34px,4.2vw,52px); line-height:1.12; letter-spacing:-.045em; margin:10px 0 12px; font-weight:750 }
+.hero p { max-width:min(440px,51%); color:#d5dfed; font-size:16px }
+main { display:grid; grid-template-columns:244px minmax(0,1fr); gap:42px; align-items:start; padding-bottom:70px }
+aside { position:sticky; top:96px; max-height:calc(100vh - 112px); overflow:auto; padding:5px; margin:-5px }
+.overline { color:#9baac0; margin:12px 0 16px 12px }
+.category { width:100%; padding:11px 12px; border-radius:8px; color:#c0ccda; font-size:14px; font-weight:550; margin-bottom:3px; text-align:left }
+.category[aria-pressed=true] { background:#303139; color:var(--accent) }
+.count { margin-left:auto; font-size:12px; letter-spacing:0; font-weight:500; color:inherit }
+.storage { margin:18px 10px 0; border-top:1px solid var(--line); padding-top:19px; font-size:13px; color:var(--muted) }
+.storage .icon { color:var(--mint); width:17px }
+#mobile { display:none }
+.tools { flex-wrap:wrap; margin-bottom:28px }
+.search,select { border:1px solid #384250; border-radius:10px; height:44px; padding:0 14px; background:#151b25; color:var(--muted) }
+.search { flex:1; min-width:140px; max-width:430px }
+.search:focus-within { border-color:var(--mint) }
+input[type=search] { border:0; background:none; outline:none; width:100%; min-width:0; color:var(--text); padding:0; height:100% }
+input::placeholder { color:#9eabbd }
+.plain { font-size:14px; color:var(--muted); font-weight:550; padding:9px 2px }
+.plain:hover { color:var(--text); text-decoration:underline }
+.section-title { margin-bottom:14px; flex-wrap:wrap }
+h2 { font-size:22px; line-height:1.3; letter-spacing:-.6px }
+h2 .icon { width:23px; height:23px; color:var(--accent) }
+.tally { color:var(--muted); font:13px var(--mono) }
+.group { margin-bottom:36px }
+.rows { border:1px solid var(--line); border-radius:14px; overflow:hidden; background:var(--panel) }
+.item + .item { border-top:1px solid var(--line) }
+.item { display:grid; grid-template-columns:1fr 54px }
+.item:hover { background:#1e2632 }
+.item:has(:checked) { background:#192e31; box-shadow:inset 3px 0 var(--mint) }
+.pick { display:flex; gap:16px; padding:19px 0 19px 21px; cursor:pointer }
+input[type=checkbox] { appearance:none; border:1.5px solid #748498; border-radius:6px; display:grid; place-items:center; width:21px; height:21px; flex:none; margin:2px 0 0; cursor:pointer; background:var(--bg) }
+.pick:hover input { border-color:var(--mint) }
+input:checked { background:var(--mint); border-color:var(--mint) }
+input:checked:after { content:''; width:10px; height:5px; border:solid #12272c; border-width:0 0 2.5px 2.5px; transform:translateY(-1px) rotate(-45deg) }
+.name { display:flex; gap:7px; flex-wrap:wrap; align-items:center; font-size:16px; font-weight:650; letter-spacing:-.15px }
+.desc,.note { display:block; font-size:14px; color:var(--muted); margin-top:4px; line-height:1.55 }
+.tag { display:inline-block; font:600 11px/1.55 var(--mono); padding:1px 7px; border-radius:5px; background:#353044; color:#d9befd; letter-spacing:0 }
+.tag.host { background:#243949; color:#abdafa }
+.tag.radio { background:#383326; color:#f6cb90 }
+.detail { display:grid; place-items:center; align-self:start; justify-self:center; width:40px; height:40px; margin-top:11px; border-radius:8px; color:var(--muted) }
+.detail[aria-expanded=true] svg { transform:rotate(180deg) }
+.note { grid-column:1/-1; margin:-3px 54px 19px 58px; border-left:2px solid #61748a; padding-left:13px; color:#d1dbe8 }
+#review { margin-bottom:24px; flex-wrap:wrap; justify-content:space-between }
+#empty { text-align:center; padding:44px 12px; color:var(--muted) }
+#empty button { color:var(--mint) }
+footer { color:var(--muted); font-size:13px; border-top:1px solid var(--line); padding-top:18px }
+footer summary { cursor:pointer; font-weight:650; color:#d5dfed }
+footer p { margin:10px 0 }
+dialog { width:min(520px,92vw); border-radius:16px; background:var(--panel); border:1px solid #4b5c72; padding:24px; color:var(--text) }
+dialog::backdrop { background:#050b14b8 }
+textarea { margin:15px 0; width:100%; height:40vh; background:var(--bg); padding:10px; font:14px/1.5 var(--mono) }
+#toast { position:fixed; z-index:6; bottom:22px; left:50%; transform:translateX(-50%); background:var(--mint); color:#09261e; font-weight:600; border-radius:10px; padding:11px 18px; box-shadow:0 6px 26px #0006; pointer-events:none; text-align:center }
+#toast:empty { display:none }
+@media (max-width:950px) {
+  .wrap { padding-inline:24px } main { grid-template-columns:215px minmax(0,1fr); gap:24px }
+  .hero { padding:28px } .hero p { font-size:15px }
+  .hero:before { background:linear-gradient(90deg,#20293d 0% 42%,transparent 73%) }
+  .category { padding-inline:7px; gap:8px }
+}
+@media (max-width:800px) {
+  main { display:block } aside,.model { display:none }
+  #mobile { display:block; width:100% } .search { max-width:none }
+  .tools { margin-bottom:22px } .hero { margin:20px 0 22px }
+  .hero p { max-width:54% } .bar { height:66px }
+}
+@media (max-width:620px) {
+  .wrap { padding-inline:15px } .brand { gap:6px; font-size:18px }
+  .brand svg { width:28px; height:28px } .bar,.bar .flex { gap:6px }
+  .btn { font-size:13px; padding:7px 10px; gap:6px }
+  .bar .icon { display:none } .hero { padding:22px 22px 116px; margin:16px 0 18px; border-radius:14px }
+  .hero p { max-width:100%; font-size:14px } h1 { font-size:34px; margin:7px 0 }
+  #scene { top:auto; bottom:0; width:100%; height:136px }
+  .hero:before { background:linear-gradient(0deg,transparent 75px,#20293d 137px) }
+  h2 { font-size:19px } .section-title { gap:5px } .tally { font-size:12px }
+  .item { grid-template-columns:1fr 42px } .pick { padding:16px 0 16px 14px; gap:12px }
+  .detail { margin-top:8px } .name { font-size:15px } .note { margin:0 24px 16px 47px }
+  .tools { gap:9px } .plain { font-size:13px } .search { padding:0 10px; gap:7px }
+}
+@media (max-width:370px) { .brand span { display:none } .search { font-size:13px } }
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand">
+    <svg viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="#ffba82" d="M2 2h3v2h2v2h6V4h2V2h3v7h2v7h-3v2H3v-2H0V9h2z"/>
+      <path fill="#fff0cb" d="M2 12h4v2h8v-2h4v4h-3v2H5v-2H2z"/>
+      <path fill="#151c2a" d="M5 9h2v3H5zm8 0h2v3h-2zm-4 3h2v2H9zm-2 2h2v1H7zm4 0h2v1h-2z"/>
+    </svg><span>Shuniu</span><span class="model">Guition JC4827W543</span>
+  </div>
+  <div class="flex">
+    <button class="btn" id="picks" aria-pressed="false"><span id="pickLabel">My picks</span><span id="total">0</span></button>
+    <button class="btn primary" id="copy" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H4a1 1 0 0 0-1 1v11h2"/></svg>Copy picks</button>
+  </div>
+</div></header>
+<div class="wrap">
+  <div class="hero">
+    <canvas id="scene" width="240" height="78" aria-hidden="true"></canvas>
+    <div class="eyebrow">Built-in hardware only</div>
+    <h1>Feature wishlist</h1>
+    <p>Check what you’d like Shuniu to do next. Open the arrows for hardware details and trade-offs.</p>
+  </div>
+  <main>
+    <aside>
+      <div class="overline">Categories</div>
+      <nav aria-label="Categories" id="categories"></nav>
+      <div class="storage flex"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10V7a7 7 0 0 1 14 0v3"/><rect x="3" y="10" width="18" height="12" rx="3"/><path d="M12 15v2"/></svg><span id="saveState">Saved in this browser</span></div>
+    </aside>
+    <div>
+      <div class="tools">
+        <select id="mobile" aria-label="Category"></select>
+        <label class="search flex">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" id="query" aria-label="Search ideas" placeholder="Search ideas…">
+        </label>
+        <button id="expand" class="plain">Expand details</button>
+      </div>
+      <div class="flex" id="review" hidden><h2>My picks</h2><div class="flex"><button class="btn" id="download">Download .md</button><button class="plain" id="clear">Clear picks</button></div></div>
+      <div id="results"></div>
+      <div id="empty" hidden><p id="message" role="status"></p><button id="reset" class="plain">Browse all ideas</button></div>
+      <footer>
+        <details><summary>What’s on the board?</summary>
+          <p>Guition JC4827W543 IPS · ESP32-S3-N4R8 · dual core · 4 MiB flash · 8 MiB PSRAM · NV3041A 480 × 272 LCD · GT911 five-point touch · USB · Bluetooth LE · 2.4 GHz Wi-Fi.</p>
+          <p>The existing Shuniu build uses one CPU core, with external RAM and Wi-Fi off. The display uses a packed 4-bit buffer and an eight-colour screenshot format. The touch driver polls the controller. These ideas build on that baseline; they aren’t switches in the current firmware.</p>
+          <p><b>Experiment</b> means feasibility or performance needs testing. <b>Host</b> uses the connected computer. <b>Wi-Fi</b> needs a network. No added parts, memory card, battery, speaker or motion sensor. The page itself works offline and never talks to your receiver.</p>
+        </details>
+        <p id="localNote">Picks stay in this browser for this page. Copy them to share or keep a backup.</p>
+      </footer>
+    </div>
+  </main>
+</div>
+<dialog id="manual"><h2>Copy your picks</h2><p>Automatic copy is unavailable. Select the text and copy it manually.</p><textarea readonly aria-label="Selected ideas"></textarea><form method="dialog"><button class="btn">Close</button></form></dialog>
+<div id="toast" role="status"></div>
+<noscript>Enable JavaScript to see the checklist and save your picks.</noscript>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+// Original pixel landscape, drawn once at its native resolution.
+function landscape() {
+  const ctx = $('scene').getContext('2d');
+  function box(x,y,w,h,c) { ctx.fillStyle=c; ctx.fillRect(x,y,w,h); }
+  let seed=5;
+  function rand(n) { seed=seed*16807%2147483647; return Math.floor(seed/2147483647*n); }
+  const sky=['#26314e','#333f65','#454c78','#635881','#8a6488','#b57387','#e5847c','#ffa77e','#ffca8c'];
+  sky.forEach((c,i)=>box(0,i*6,240,6,c));
+  for(let i=0;i<60;i++) {
+    const x=rand(238), y=rand(29);
+    box(x,y,1,1,'#ffecce');
+    if(i%9===0) {box(x-1,y,3,1,'#ffecce');box(x,y-1,1,3,'#ffecce');}
+  }
+  for(let y=-13;y<=13;y++) {
+    const r=Math.round(Math.sqrt(180-y*y));
+    box(145-r,34+y,2*r,1,y<4?'#ffe9ae':'#ffce87');
+  }
+  for(let i=0;i<27;i++) {
+    const x=rand(220),y=19+rand(22);
+    box(x,y,rand(22)+5,1,'#f99e93'); box(x+3,y-1,rand(9)+3,1,'#e89395');
+  }
+  function ridge(points,base,color) {
+    for(let i=1;i<points.length;i++) {
+      const [a,b]=points[i-1],[x,y]=points[i];
+      for(let j=a;j<x;j++) {const top=Math.round(b+(y-b)*(j-a)/(x-a))+rand(2);box(j,top,1,base-top,color);}
+    }
+  }
+  ridge([[0,37],[59,43],[85,30],[99,39],[112,33],[140,47],[169,32],[178,37],[200,21],[240,43]],54,'#635278');
+  ridge([[0,49],[76,37],[116,51],[129,46],[144,53],[159,48],[169,49],[193,35],[201,39],[220,27],[240,30]],54,'#383d63');
+  box(0,54,240,24,'#35486b');
+  for(let i=0;i<130;i++)box(rand(240),54+rand(24),rand(15)+1,1,'#54618a');
+  for(let i=0;i<38;i++)box(128+rand(26),54+rand(20),rand(10)+1,1,i%3?'#e49589':'#ffc787');
+  function fir(x,y,h,c) {
+    box(x,y-h,1,h,c);
+    for(let j=2;j<h-2;j++) {
+      const w=Math.floor(j*.23*(.72+(j%5)*.11));box(x-w,y-h+j,2*w+1,1,c);
+    }
+  }
+  const ink='#131e33';
+  for(let i=0;i<72;i++) {
+    const x=rand(114); fir(x,58,rand(20)+3,'#242f4c'); fir(176+rand(64),56,rand(19)+2,'#242f4c');
+  }
+  ridge([[0,50],[73,50],[124,59],[160,78],[240,78]],78,ink);
+  ridge([[0,78],[136,78],[179,65],[210,64],[240,45]],78,ink);
+  [62,72,81,91,99,108,215,223,236].forEach((x,i)=>fir(x,64,[45,28,40,25,32,14,30,44,54][i],ink));
+  // Shunya watches the last sunlight from a timber jetty.
+  box(154,65,58,3,ink); box(158,68,3,8,ink); box(171,68,3,6,ink);
+  box(156,64,43,1,'#ac7167');
+  const cat=['x         x','xx       xx','xxx     xxx','xxxxxxxxxxx','xxxxxxxxxxx','xxxxxxxxxxx','xxxxxxxxxxx',' xxxxxxxxx','  xxxxxxx','  xxxxxxx',' xxxxxxxxx',' xxxxxxxxx','xxxxxxxxxxx','xxxxxxxxxxx     xx','xxxxxxxxxxx    xxx','xxxxxxxxxxxxxxxxx',' xxxxxxxxxxxxxx'];
+  cat.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==='x')box(178+x,48+y,1,1,ink);}));
+  box(177,50,1,5,'#ffb17e');box(178,56,1,1,'#ffb17e');box(179,58,1,2,'#ffb17e');box(180,56,7,1,'#ed956e');
+}
+landscape();
+// Stable keys keep saved choices independent of order and wording.
+const groups = [
+  ['display','Display & artwork','M3 4h18v13H3z M8 21h8 M12 17v4',[
+    ['color','Full-colour themes','Use smooth gradients, richer illustrations and more than eight theme colours.','A full 480 × 272 RGB565 frame takes 255 KiB. Try it in PSRAM, with a matching screenshot format so the companion sees the same colours.','Experiment'],
+    ['sky','A living landscape','Watch the cabin sky move from sunrise to stars, with drifting clouds and chimney smoke.','Draw small moving layers over a cached background. Use elapsed time for a repeating cycle or the clock for real dawn and dusk colours.'],
+    ['type','Smoother fonts and icons','Make small labels easier to read without changing the chunky pixel-art clock.','Cache common glyphs as masks, then blend their edges into the background. Compare legibility at native resolution in both orientations.'],
+    ['pet','More of Shunya','Give the typing cat new coats, stretches and reactions to slow or frantic typing.','Choose animation frames from the existing per-half activity counters. Keep an option for a still mascot.'],
+    ['wall','Custom wallpapers','Send a favourite picture over USB and crop it for the Home and idle screens.','Resize on the computer before sending. A temporary wallpaper could live in PSRAM; saving one across restarts depends on free flash space.','Host'],
+    ['slide','Fluid page transitions','Let pages follow your finger and snap into place when you finish a swipe.','Cache both pages and move only the visible strips. Drop intermediate frames rather than delay input, and honour the animation switch.'],
+    ['faces','Choose a clock face','Switch between flip digits, an analogue dial and a minimalist night clock.','Use the same time source as Home. With only uptime available, show an elapsed-time face rather than an invented wall time.'],
+    ['portrait','A dedicated portrait layout','Stack a large clock, both batteries and a slim activity graph when the screen is vertical.','Use the existing manual rotation setting. The board cannot tell which way it is standing.']
+  ]],
+  ['touch','Touch & gestures','M9 13V5a2 2 0 0 1 4 0v7-3a2 2 0 0 1 4 0v3-1a2 2 0 0 1 4 0v5l-3 5H9l-6-8a2 2 0 0 1 3-2l3 3',[
+    ['gestures','Custom finger shortcuts','Assign two-, three- or four-finger taps to your favourite pages or actions.','The GT911 tracks five contacts. Reserve gestures for the dashboard so the computer still receives native gestures on the trackpad.'],
+    ['rotate','Twist to rotate','Turn two fingers on the dashboard to rotate the screen by a quarter turn.','Use the angle between two tracked fingers with a deliberate threshold. This is a manual gesture, not a tilt sensor.'],
+    ['edge','Edge sliders','Drag along one edge for brightness and the other for volume.','Drive the existing PWM backlight and USB volume controls. Start only at the bezel and show the current level while sliding.'],
+    ['dial','On-screen rotary dial','Turn a virtual wheel to scrub a timeline, scroll a document or adjust a timer.','Convert movement around the centre into steps. A dead zone and visual tick marks can make small adjustments easier.'],
+    ['pad','Trackpad profiles','Switch between precise pointer work and fast desktop travel with a tap.','Bundle pointer gain, acceleration and scroll behaviour into presets. Native multitouch acceleration is still controlled by the operating system.'],
+    ['palm','Accidental touch rejection','Ignore a palm resting on the edge without losing intentional swipes.','Test whether GT911 contact-size readings reliably distinguish broad touches. Combine size with position and duration, not assumed pressure.','Experiment'],
+    ['draw','Pocket sketchpad','Doodle a quick diagram with a finger, undo strokes and clear it with a gesture.','Store a temporary list of touch coordinates in RAM. No stylus, pressure sensitivity or permanent storage needed.'],
+    ['lock','Cleaning mode','Temporarily ignore touches while you wipe the glass, with a visible unlock countdown.','Release any active USB contacts before locking. Keyboard input continues normally and the lock expires automatically.']
+  ]],
+  ['desk','Clock & focus','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 7v5l3 2',[
+    ['timers','Several timers at once','Run a tea timer alongside a work session, each with its own label and finish screen.','Track separate elapsed-time deadlines on the ESP32-S3. Queue simultaneous finishes so neither acknowledgement covers the other.'],
+    ['laps','Stopwatch with laps','Start, pause and split a stopwatch from the display or a keyboard shortcut.','Use the same monotonic timebase as countdowns. Keep a small lap list in RAM until reset.'],
+    ['finish','Pick a finish animation','Choose a pixel fireworks display, a dancing cat or a quiet colour fade per timer.','Use the existing countdown finish screen and keep Pomodoro transitions silent. Reduced motion can substitute a still frame.'],
+    ['schedule','Scheduled brightness','Fade the display down at bedtime and return to daytime brightness in the morning.','Use the PWM backlight and a known local time, not ambient light. Keep manual brightness when the clock is unavailable.'],
+    ['holdover','Clock without a continuous feed','Keep showing time after the desktop companion exits, with an indicator for estimated time.','Count from the last sync while USB power remains. Drift builds up, and a power loss requires a fresh sync or manual setting.'],
+    ['manual-time','Set the clock by touch','Set date and time directly on the receiver without a companion or network.','Anchor the entered time to uptime. There is no assumption of a separately powered clock after unplugging.'],
+    ['world','World clock strip','See two or three time zones at once for remote teammates or family.','Calculate from a known time and configured offsets. Automatic daylight-saving changes would need up-to-date timezone rules.'],
+    ['widgets','Build your own Home screen','Pick which tiles appear and drag the clock, batteries, timer and typing speed into place.','Store tile IDs and positions rather than images. Save a separate layout for portrait and landscape.']
+  ]],
+  ['keyboard','Keyboard & insights','M2 5h20v14H2z M5 9h.1 M9 9h.1 M13 9h.1 M17 9h.1 M5 12h.1 M9 12h.1 M13 12h.1 M17 12h.1 M8 15h8',[
+    ['heat','Live key heatmap','See which physical keys get the most use on a miniature split layout.','Count positions in RAM without recording sequences or sending results to the host. Include a reset and a way to turn counting off.'],
+    ['balance','Left versus right','Compare workload between hands, with a live balance bar and session totals.','Use the existing counters for each BLE half. No need to identify the keys being pressed.'],
+    ['trend','Typing rhythm timeline','See short bursts, pauses and sustained typing speed over the last hour.','Keep rolling time buckets in memory instead of writing every press to flash. Clear the graph on restart.'],
+    ['hints','Hold for a layer guide','Reveal the active layer’s key labels when you hold a layer key, then return to your page.','Use the existing layer change events and compiled layout. Complex custom behaviours may still need hand-written labels.'],
+    ['forecast','Battery estimates per half','Estimate remaining typing days and show when there isn’t enough data yet.','Fit recent discharge trends to the existing battery history. Ignore charging periods, stale readings and sudden jumps.'],
+    ['link','Bluetooth link monitor','Compare signal strength, reconnects and interruptions between halves in real time.','Test whether the Bluetooth controller exposes reliable RSSI while connected. Link events can be shown even if signal sampling is unavailable.','Experiment'],
+    ['test','Keyboard test screen','Highlight held keys, check releases and flag repeated presses during a deliberate test.','Use position events and the current layout. A test mode could suppress typing on the host if all held keys are safely released on entry and exit.']
+  ]],
+  ['usb','USB & desktop','M9 3v5 M15 3v5 M5 8h14v3a7 7 0 0 1-14 0z M12 18v4',[
+    ['deck','Touch shortcut deck','Put common shortcuts on a grid of labelled keys beside your keyboard.','Send standard USB keyboard shortcuts without an extra service. Choose the active bank manually and release modifiers on cancellation.'],
+    ['apps','App-aware controls','Swap shortcuts automatically when you switch between an editor, browser or media player.','An opt-in companion can send a profile ID over USB. No need to send window titles or document contents.','Host'],
+    ['audio','Audio mixer','Adjust separate app volumes or mute your computer’s microphone with clear status feedback.','The computer handles sound. A companion would report mixer state and apply changes; the board does not record or play audio.','Host'],
+    ['album','Album art and playback position','Show cover art and drag a progress bar on the existing Now Playing view.','Send downsized art and elapsed time over USB. Seeking depends on the desktop player and needs a return command.','Host'],
+    ['monitor','Mini performance graphs','Turn the System page into scrolling CPU, GPU and memory graphs with peak markers.','Buffer existing companion samples in RAM. Mark missing samples as gaps rather than zero load.','Host'],
+    ['calendar','Next meeting glance','Show the next appointment and time remaining on the ambient screen.','An optional host feed can send only a start time and a generic label, keeping calendar details on the computer.','Host'],
+    ['profiles','Portable preference slots','Save separate desk, gaming and night presets and switch them with one tap.','Group existing settings in onboard flash. Use deliberate saves, not continuous writes, and leave keyboard bonds untouched.'],
+    ['ble-out','Bluetooth keyboard output','Explore sending keystrokes to a paired computer wirelessly while USB still supplies power.','The receiver already manages two BLE halves. A host link needs a compatible peripheral role, connection budget and reliable switching. A spare connection slot alone is not proof.','Experiment','Host']
+  ]],
+  ['wireless','Wi-Fi & network','M2 8q10-9 20 0 M5 12q7-6 14 0 M8 16q4-3 8 0 M12 20h.01',[
+    ['ntp','Network time sync','Get the correct clock after power-up without running the desktop companion.','Sync occasionally with a time server and let the radio sleep between updates. All Wi-Fi ideas first need memory and Bluetooth coexistence tests.','Wi-Fi'],
+    ['weather','Weather on the cabin screen','Match the scenery to local rain, cloud or sunshine and show the next forecast.','Fetch a small forecast for a chosen location and cache it. This is online weather, not a measurement of your room.','Wi-Fi'],
+    ['lan','Local dashboard','Display service health, build results or other updates from a local network feed.','Subscribe to a small read-only feed with bounded refreshes. Show stale data clearly if the network disappears.','Wi-Fi'],
+    ['remote','Home Assistant controls','Put favourite scenes and status tiles on a swipeable page.','Requires an existing Home Assistant setup on the network. Limit controls to chosen actions and confirm disruptive ones.','Wi-Fi'],
+    ['coexist','Wi-Fi only while idle','Pause background network updates during active typing to favour the keyboard links.','Wi-Fi and Bluetooth share a 2.4 GHz radio. Compare key latency and dropouts before and after scheduling brief network activity.','Wi-Fi','Experiment']
+  ]],
+  ['engine','Performance & power','M6 6h12v12H6z M9 9h6v6H9z M9 3v3 M15 3v3 M9 18v3 M15 18v3 M3 9h3 M3 15h3 M18 9h3 M18 15h3',[
+    ['psram','Use the 8 MiB of PSRAM','Cache backgrounds, fonts and animation frames outside the main working memory.','External RAM is off in the existing build. Verify the N4R8 memory configuration and throughput first. Keep timing-sensitive data in internal RAM.','Experiment'],
+    ['dma','DMA display transfers','Let hardware move pixel blocks while the CPU handles other work.','The SPI3 writer currently fills a FIFO directly. Try DMA with suitable staging buffers and compare CPU time, frame times and typing latency.','Experiment'],
+    ['buffers','Double buffering','Prepare the next screen while the previous frame is being transferred.','Two full RGB565 images need 510 KiB before overhead. Test smaller alternating strips too. Buffering alone cannot guarantee tear-free output.','Experiment'],
+    ['core','Use the second CPU core','Explore keeping graphics work separate from keyboard processing.','The current Zephyr build uses one CPU. Check ESP32-S3 multicore support, shared data safety and ZMK scheduling before expecting a speedup.','Experiment'],
+    ['irq','Interrupt-driven touch','Let the touchscreen signal a new contact instead of polling continuously.','Test the GT911 interrupt on GPIO3 after its boot-time address selection. Keep a polling fallback and check every finger release.','Experiment'],
+    ['i2c','Faster touch reads','Reduce the time spent fetching multi-finger movement from the touch controller.','Try 400 kHz instead of 100 kHz on I²C. Check signal reliability, lost samples and actual latency; bus speed is only one part of response time.','Experiment'],
+    ['idle','Lower-power idle display','Reduce redraws and send the LCD to sleep when the screen is fully off.','Compare panel sleep with today’s backlight-only blanking. Test wake time and first keystrokes while keeping both BLE links and USB active.','Experiment'],
+    ['bench','On-device benchmark page','Compare frame time, touch delay and memory use with effects on and off.','Extend the existing timing diagnostics with comparable test scenes and worst-frame measurements. Distinguish firmware timing from end-to-end input latency.'],
+    ['temp','Chip temperature trend','See how hard the ESP32-S3 warms up under animation and radio workloads.','Check driver support for the internal die-temperature sensor. It can show chip trends, not room temperature or precise ambient readings.','Experiment']
+  ]]
+];
+const all = groups.flatMap(group => group[3]);
+const ids = new Set(all.map(item => item[0]));
+const storageKey = 'shuniu.guition.wishlist.v1';
+let selected = new Set(), category = 'all', reviewing = false, toastTimer;
+function volatileStorage() {
+  $('saveState').textContent = 'This tab only · copy to save';
+  $('localNote').textContent = 'Browser storage unavailable. Copy your picks before closing the page.';
+}
+try {
+  const stored = JSON.parse(localStorage.getItem(storageKey) || '[]');
+  selected = new Set(stored.filter(id => ids.has(id)));
+} catch { volatileStorage(); }
+function flash(text) {
+  $('toast').textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').textContent = '', 2400);
+}
+function save() {
+  try { localStorage.setItem(storageKey, JSON.stringify([...selected])); }
+  catch { volatileStorage(); flash('This tab only. Copy your picks to save them.'); }
+  update();
+}
+const icon = path => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+const categories = [['all','All ideas','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',all], ...groups];
+for(const [key,title,path,items] of categories) {
+  const button = document.createElement('button');
+  button.className = 'category';
+  button.dataset.key = key;
+  button.innerHTML = `${icon(path)}${title}<span class="count">${items.length}</span>`;
+  button.onclick = () => browse(key);
+  $('categories').append(button);
+  $('mobile').add(new Option(`${title} (${items.length})`, key));
+}
+// All markup below uses only the fixed catalogue. The search string never enters HTML.
+for(const [key,title,path,items] of groups) {
+  const section = document.createElement('section');
+  section.className = 'group';
+  section.id = `group-${key}`;
+  section.innerHTML = `<div class="section-title"><h2 class="flex">${icon(path)}${title}</h2><span class="tally"></span></div><div class="rows"></div>`;
+  const rows = section.querySelector('.rows');
+  for(const [id,name,desc,note,...tags] of items) {
+    const badges = tags.map(tag => `<span class="tag ${tag==='Host'?'host':tag==='Wi-Fi'?'radio':''}">${tag}</span>`).join('');
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = `<label class="pick"><input type="checkbox" id="idea-${id}"><span><span class="name">${name}${badges}</span><span class="desc">${desc}</span></span></label>
+      <button class="detail" aria-controls="note-${id}" aria-expanded="false" aria-label="Details: ${name}">${icon('M6 9l6 6 6-6')}</button>
+      <p class="note" id="note-${id}" hidden>${note}</p>`;
+    const detail = row.querySelector('button');
+    detail.onclick = () => { expand(detail, $('note-'+id).hidden); updateExpand(); };
+    row.querySelector('input').onchange = e => {
+      if(e.target.checked) selected.add(id);
+      else selected.delete(id);
+      save();
+    };
+    rows.append(row);
+  }
+  $('results').append(section);
+}
+function expand(button,open) {
+  button.setAttribute('aria-expanded', open);
+  $(button.getAttribute('aria-controls')).hidden = !open;
+}
+function visibleDetails() { return [...document.querySelectorAll('.item:not([hidden]) .detail')]; }
+function updateExpand() {
+  const buttons = visibleDetails();
+  $('expand').disabled = !buttons.length;
+  $('expand').textContent = buttons.length && buttons.every(b => b.getAttribute('aria-expanded') === 'true') ? 'Collapse details' : 'Expand details';
+}
+$('expand').onclick = () => {
+  const open = $('expand').textContent === 'Expand details';
+  visibleDetails().forEach(b => expand(b,open));
+  updateExpand();
+};
+function browse(key='all',picks=false) {
+  category = key;
+  reviewing = picks;
+  $('query').value = '';
+  update();
+  if(window.scrollY > 0) window.scrollTo(0,document.querySelector('main').getBoundingClientRect().top + scrollY - document.querySelector('header').offsetHeight - 15);
+}
+const normalize = s => s.toLowerCase().replace(/[-‑]/g,'');
+function update() {
+  const words = normalize($('query').value.trim()).split(/\s+/);
+  let shown = 0;
+  for(const [key,title,,items] of groups) {
+    const group = $('group-'+key);
+    let matches = 0, picks = 0;
+    for(const item of items) {
+      const checked = selected.has(item[0]);
+      const input = $('idea-'+item[0]);
+      input.checked = checked;
+      const text = normalize([title,...item].join(' '));
+      const visible = (category === 'all' || category === key) && (!reviewing || checked) && words.every(word => text.includes(word));
+      input.closest('.item').hidden = !visible;
+      if(visible) { matches++; if(checked) picks++; }
+    }
+    shown += matches;
+    group.hidden = !matches;
+    group.querySelector('.tally').textContent = reviewing ? `${matches} picked` : `${picks} / ${matches} picked`;
+  }
+  for(const button of $('categories').children) button.setAttribute('aria-pressed',!reviewing && button.dataset.key === category);
+  $('mobile').value = category;
+  $('mobile').hidden = reviewing;
+  $('total').textContent = selected.size;
+  $('copy').disabled = $('download').disabled = $('clear').disabled = !selected.size;
+  $('review').hidden = !reviewing;
+  $('picks').setAttribute('aria-pressed', reviewing);
+  $('pickLabel').textContent = reviewing ? 'All ideas' : 'My picks';
+  $('empty').hidden = !!shown;
+  $('message').textContent = reviewing && !selected.size ? 'No picks yet. Check an idea to add it here.' : 'No matching ideas.';
+  updateExpand();
+}
+$('mobile').onchange = e => browse(e.target.value);
+$('picks').onclick = () => browse('all',!reviewing);
+$('reset').onclick = () => browse();
+$('query').oninput = update;
+$('clear').onclick = () => {
+  if(confirm(`Clear all ${selected.size} picks, including any hidden by search?`)) {
+    selected.clear(); save(); browse();
+  }
+};
+function markdown() {
+  const lines = ['# Shuniu wishlist · Guition JC4827W543','', 'Built-in hardware only.'];
+  for(const [,title,,items] of groups) {
+    const picks = items.filter(item => selected.has(item[0]));
+    if(picks.length) lines.push('',`## ${title}`);
+    for(const [,name,desc,,...tags] of picks) lines.push(`- **${name}**${tags.length?' ('+tags.join(', ')+')':''} — ${desc}`);
+  }
+  return lines.join('\n')+'\n';
+}
+$('copy').onclick = async () => {
+  const text = markdown();
+  try { await navigator.clipboard.writeText(text); flash('Picks copied as Markdown'); }
+  catch {
+    const field = $('manual').querySelector('textarea');
+    field.value = text;
+    $('manual').showModal(); field.focus(); field.select();
+  }
+};
+$('download').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([markdown()],{type:'text/markdown;charset=utf-8'}));
+  link.download = 'shuniu-wishlist.md'; link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),10000);
+};
+update();
+</script>
+</body>
+</html>

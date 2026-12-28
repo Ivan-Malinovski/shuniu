@@ -34,6 +34,17 @@ Switching display boards should not require rewriting your keymap or changing ho
 - [ ] Build with synthetic addresses in CI. On hardware, check both halves, reconnect, sleep/wake, held modifiers, touch accuracy and recovery. Measure input responsiveness during redraws.
 - [ ] Publish a per-revision feature table based on community test reports. Label simulator-only, build-tested and hardware-tested results separately.
 
+## Wi-Fi ideas for later (Guition, built-in hardware only)
+
+Backlog only. Keep Wi-Fi off by default and USB/Bluetooth input independent of the network. The ESP32-S3 shares a 2.4 GHz radio between Wi-Fi and Bluetooth. Before enabling network features, compare typing latency, missed keys, touch tracking and reconnections with both halves and a Bluetooth host active. Measure RAM, flash headroom and Portable power draw under load. Defer background transfers while typing.
+
+- [ ] **Network time:** sync occasionally over NTP after power-up, use the saved time zone, then turn the radio off between syncs. Show when time is estimated or unavailable.
+- [ ] **Wireless companion:** carry the existing dashboard, agent notifications, media status and clock updates over an authenticated LAN connection. Keep USB usable and avoid duplicate events.
+- [ ] **Discovery and configuration:** discover nearby companion computers on the local network, require explicit pairing on the receiver, and allow settings changes from a trusted phone or computer. Discovery alone must not grant control.
+- [ ] **Weather and scenery:** cache a small forecast for a user-selected location. Offer subtle changes to Winter and Lakeside, and keep the original scenes available offline.
+- [ ] **Local dashboard and Home Assistant:** show selected service tiles with freshness indicators and allow only explicitly configured actions.
+- [ ] **Firmware updates:** first verify that the 4 MiB flash layout can hold a signed update and a known-good rollback image. Require local confirmation, test interrupted updates and retain wired recovery.
+
 ## Suggest a board
 
 [Open a board request](https://github.com/Ivan-Malinovski/shuniu/issues/new?template=display-board.yml) with the exact model and PCB revision, a listing or vendor link, and a schematic or demo if available. AliExpress listings often group several variants. Include the specific size and touch option, and say whether you can test it. Leave out serial numbers, BLE addresses and private firmware.

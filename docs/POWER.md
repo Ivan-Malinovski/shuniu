@@ -1,8 +1,28 @@
-# Half power (experimental)
+# Receiver and half power (experimental)
 
 [CLI quick start](CLI.md) · [Adaptive sleep](#adaptive-sleep-v2-halves-rust-cli) · [Battery comparison](#battery-comparison)
 
-Settings → POWER opens Half Power. Performance (default) disables deep sleep and requests latency 30. Balanced requests 60 and sleeps after 60 minutes; Endurance requests 60 and sleeps after 15. Latency counts connection events, **not milliseconds**. Timing is negotiated independently. A reading of 30 is possible even with both ACKs. Battery estimates use observed link timing, not projected savings.
+## Receiver Power
+
+Choose **Settings → Power → Receiver Power**. The selected mode is saved on the Guition (`panel/receiver1`); the active profile and USB data state are shown separately. A mint leaf in the dashboard header means Portable is active.
+
+| Mode | Receiver behavior |
+| --- | --- |
+| Auto (default) | Start in Desktop. After five continuous seconds without a ready USB keyboard interface, use Portable. Return to Desktop as soon as the interface is ready. |
+| Desktop | Use the saved Display preferences even on a power bank. |
+| Portable | Apply the portable limits even on a computer. |
+
+Portable caps the backlight at 35%, then 8% after 15 seconds of inactivity. It never raises a lower manual or scheduled brightness. After 60 seconds it turns off the backlight and puts the LCD to sleep, overriding **Screen Off → Never** and the keep-awake option for running timers. The receiver itself stays awake. A touch wakes the screen without pressing the control underneath. A timer finishing wakes the display; leaving the result idle for a minute lets it sleep again without dismissing it. Portable slows the cabin smoke and Lakeside scenery, not menu gestures, keyboard processing, or touch sampling.
+
+**Connected standby** is automatic, not a fourth mode. With the [touch IRQ](PERFORMANCE.md) running and the panel fully blank and quiet, the display task can wait up to 200 ms instead of 16 ms between checks. Touch edges, keypresses and USB commands signal it immediately; the wait is shortened for a timer deadline. Without a working interrupt setup the 16 ms fallback remains. This does not put the ESP32-S3 in deep sleep or deliberately disconnect the keyboard halves or Bluetooth host. Waking the display is separate from [waking a suspended USB computer](USB.md#keyboard-boot-protocol-and-remote-wake).
+
+These are temporary limits, not edits to Display or Half Power. Auto measures USB data readiness, not battery level, the companion, or the selected output. Switching to a phone while USB data is connected will not change profiles. On a bank or a charge-only cable, [select the intended Bluetooth host](CONNECTIONS.md#power-only-usb) separately.
+
+**Hardware check:** compare the same scene on both profiles, test wake by touch, key and timer, and leave the LCD asleep for several minutes. Some power banks cut power at a low load. Check the first key on each half and that returning to USB restores the desktop preferences. No current draw or runtime improvement has been measured.
+
+## Half Power
+
+Choose **Settings → Power → Half Power**. Performance (default) disables deep sleep and requests latency 30. Balanced requests 60 and sleeps after 60 minutes; Endurance requests 60 and sleeps after 15. Latency counts connection events, **not milliseconds**. Timing is negotiated independently. A reading of 30 is possible even with both ACKs. Battery estimates use observed link timing, not projected savings.
 
 Only matching peripheral firmware supports sleep commands. The receiver saves the selection; halves start awake and receive it over the encrypted link after reconnect. Each half sleeps independently on battery; a held matrix key prevents sleep. A waking key may be lost during reconnection. Test with spare input and wake both before switching back. `offline` means disconnected, `pending` means no matching ACK yet, `retry` means a write failed, `legacy` means discovery reached the layout without the profile characteristic, `discovery` means discovery appears incomplete, `applied` means the half acknowledged that RAM policy. For discovery failures, check typing and try a normal reconnect before further diagnosis. No power savings or wake reliability are established by the build tests.
 
@@ -23,7 +43,7 @@ Pending initiations time out after three seconds. Controller failures schedule a
 
 ## Adaptive (experimental, opt-in)
 
-Select **Settings → POWER → Adaptive**, or use `shuniu power adaptive --device ID --wait 25`. Return to `power balanced` to disable it. The receiver persists the selected profile, not the phases. No companion is required. The matched halves must already support Endurance; legacy peripherals cannot acknowledge deep sleep.
+Select **Settings → Power → Half Power → Adaptive**, or use `shuniu power adaptive --device ID --wait 25`. Return to `power balanced` to disable it. The receiver persists the selected profile, not the phases. No companion is required. The matched halves must already support Endurance; legacy peripherals cannot acknowledge deep sleep.
 
 - A physical keyboard press on either side signals the radio worker to request latency 30 on both links. After five quiet minutes it requests 60 (Eco); after 30 minutes it requests 120 (Light, `idle` in the API). Light keeps BLE connected; the half already uses ZMK idle and the receiver does not force a new processor sleep state. The requested interval stays 7.5 ms on V2. Lost timing changes are retried independently. If two writes were acknowledged but the measured latency still differs, the receiver substitutes one direct timing request for the third write. Later retries return to peripheral control. `timing_rc` is the central request result only. Zero-latency recovery remains enabled if the link is still at zero after 20 seconds of setup and both sides are quiet. A phase is a request, not measured savings or input delay.
 - On V1 halves, Adaptive starts with Balanced on both halves. After 15 minutes without keyboard presses on either side, the receiver requests Endurance on both. Its existing 15-minute guard starts on the actual profile change, for about 30 minutes total on battery. A new press requests Balanced again. Check both ACKs: `sleep_armed` reflects the requested stage, not proof of deep sleep. Reconnecting, late acknowledgements and held keys can change the total. A wake press may be consumed. A keyboard held on USB power is not a deep-sleep test.
@@ -32,7 +52,7 @@ Select **Settings → POWER → Adaptive**, or use `shuniu power adaptive --devi
 
 ## Adaptive sleep (V2 halves, Rust CLI)
 
-**Settings → POWER → Adaptive → Deep Sleep** uses minus and plus to select 30 seconds through 24 hours or Never. Screen Off under Display controls only the receiver display. The default Adaptive timeout is two hours on V2. It only takes effect when Adaptive is selected. Existing saved values win; use `shuniu sleep 7200 --device ID` to select the two-hour schedule. Durations shorter than 30 minutes skip Light entirely. `shuniu sleep 120 --device ID`
+**Settings → Power → Half Power → Adaptive → Deep Sleep** uses minus and plus to select 30 seconds through 24 hours or Never. Screen Off under Display controls only the receiver display. The default Adaptive timeout is two hours on V2. It only takes effect when Adaptive is selected. Existing saved values win; use `shuniu sleep 7200 --device ID` to select the two-hour schedule. Durations shorter than 30 minutes skip Light entirely. `shuniu sleep 120 --device ID`
 saves a 120-second Adaptive timeout; valid values are 30–86400 seconds or `never`.
 This does not select Adaptive or change fixed profiles. `saved` confirms receiver
 storage only. Check `shuniu policy` for `adaptive_seconds`, `power_version` per
@@ -104,7 +124,7 @@ This procedure does not measure electrical current.
 
 On the first Settings page, tap or drag the brightness track (5–100%). Changes preview live and save on release. Tap the label to cycle 100%, 55%, and 20%. The old preset remains the initial value until a new brightness is saved. The separate `panel/light1` record leaves the old `panel/display1` format intact.
 
-Settings → Display → Idle Display disables the ambient clock scene when switched off. The current page stays visible until Settings → Sleep turns off the backlight. To keep it on indefinitely, also select Never for screen sleep. This preference is independent of Half Power and saved under `panel/ambient1`.
+Settings → Display → Idle Display disables the ambient clock scene when switched off. In Desktop the current page stays visible until Display → Screen Off turns off the backlight. To keep it on indefinitely, select Desktop and set Screen Off to Never. This preference is independent of Half Power and saved under `panel/ambient1`.
 
 BLE Skip (portrait: Skip) counts connection events that may be skipped, not input milliseconds. With Adaptive enabled and accelerated testing off, `shuniu skip-test start --device ID` temporarily targets 120 after setup. `shuniu policy` reports `fixed120` when selected; verify actual per-side `latency` separately. The sleep timeout stays unchanged. `shuniu skip-test stop --device ID` restores automatic targets; a reboot or profile change also clears the override. If an established link keeps a previous value, reset the receiver to reconnect. The firmware does not save the test in flash.
 

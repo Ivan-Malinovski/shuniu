@@ -5,6 +5,50 @@ mainmenu "ZMK Firmware"
 
 menu "ZMK"
 
+menu "Shuniu Guition experiments"
+config SHUNIU_TOUCH_IRQ
+    bool "Wake panel thread from the GT911 interrupt"
+config SHUNIU_TOUCH_FAST
+    bool "Try 400 kHz GT911 contact reads"
+config SHUNIU_GT_MATRIX
+    bool "Lab: bounded Guition GT911 sensor sampling over USB"
+    depends on SHUNIU_TOUCH_IRQ && SHUNIU_TOUCH_FAST
+config SHUNIU_PAD_SOFTSTART
+    bool "Trial: subdivide initial native USB motion bursts"
+    depends on SHUNIU_TOUCH_IRQ
+config SHUNIU_PAD_BURST
+    bool "Trial: limit native USB initial motion without delaying samples"
+    depends on SHUNIU_TOUCH_IRQ && !SHUNIU_PAD_SOFTSTART
+config SHUNIU_PAD_EARLY
+    bool "Trial: use passive GT911 movement before USB onset"
+    depends on SHUNIU_GT_MATRIX && SHUNIU_PAD_BURST
+config SHUNIU_PAD_PROBE
+    bool "Show raw first movement on the native pad"
+config SHUNIU_SCHEDULE
+    bool "Dim display from 22:00 to 07:30 local time"
+config SHUNIU_LCD_SLEEP
+    bool "Sleep NV3041A when blanked"
+config SHUNIU_COLOUR
+    bool "RGB565 landscapes and pets in external RAM"
+    depends on ESP_SPIRAM && !SYS_HEAP_SMALL_ONLY
+config SHUNIU_LIVE_SWIPE
+    bool "Finger-following pages with a separate touch reader"
+    depends on SHUNIU_COLOUR && SHUNIU_TOUCH_IRQ
+    default y
+config SHUNIU_TWIN
+    bool "Trial: internal-RAM APPCPU graphics processor"
+    depends on SHUNIU_COLOUR && SHUNIU_LCD_DMA && SOC_ESP32S3_PROCPU
+    depends on ESP_SIMPLE_BOOT && !SMP && !SOC_ENABLE_APPCPU && !SHUNIU_VECTOR
+config SHUNIU_VECTOR
+    bool "Use S3 PIE for aligned RGB565 staging"
+    depends on SHUNIU_COLOUR && SOC_SERIES_ESP32S3
+config SHUNIU_MATCH_SCAN
+    bool "Trial: match the NV3041A vertical refresh to native RAM writes"
+config SHUNIU_LCD_DMA
+    bool "Stage SPI3 pixel transfers through GDMA"
+    depends on DMA_ESP32
+endmenu
+
 menu "Basic Keyboard Setup"
 
 config ZMK_KEYBOARD_NAME

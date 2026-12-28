@@ -88,12 +88,42 @@ static void scenery(int ground, int hour) {
   box(0, ground, PANEL_W, 3, DIM);
 }
 
+#ifdef CONFIG_ESP_SPIRAM
+#include <zephyr/multi_heap/shared_multi_heap.h>
+#include "scene_cache.h"
+static void cached_scenery(int ground, int hour) {
+  static uint8_t *background;
+  static bool attempted;
+  static int cached_hour = -2, cached_turn, cached_ground;
+  if (!attempted) {
+    attempted = true;
+    background = shared_multi_heap_aligned_alloc(SMH_REG_ATTR_EXTERNAL, 32, sizeof pixels);
+  }
+  // Translated frames are clipped; never cache a partial background.
+  if (!background || content_dx) { scenery(ground, hour); return; }
+  int x = 0, y = 39, w = PANEL_W, h = ground + 3 - y;
+  native_rect(turn, &x, &y, &w, &h);
+  if (hour == cached_hour && turn == cached_turn && ground == cached_ground) {
+    scene_copy(pixels, background, x, y, w, h);
+    touch_rect(&cache, x, y, w, h);
+  } else {
+    scenery(ground, hour);
+    memcpy(background, pixels, sizeof pixels);
+    cached_hour = hour;
+    cached_turn = turn;
+    cached_ground = ground;
+  }
+}
+#else
+#define cached_scenery scenery
+#endif
+
 static bool living_hearth(int ground, int now, bool redraw) {
   static int last_hour = -2, last_frame = -1;
   int hour = now > 0 ? (now & 2047) / 60 : -1;
-  int frame = prefs.still ? 0 : (k_uptime_get_32() / 900) % 8;
+  int frame = prefs.still ? 0 : (k_uptime_get_32() / (supply.portable ? 1800u : 900u)) % 8;
   bool changed = redraw || hour != last_hour;
-  if (changed) scenery(ground, hour);
+  if (changed) cached_scenery(ground, hour);
   if ((changed || last_frame != frame) && light_at(hour) != DAY) {
     // Reserved sky patch above the chimney, above trees and below the date.
     int x = (TALL ? 146 : 368) + 13;

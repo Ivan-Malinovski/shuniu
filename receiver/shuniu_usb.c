@@ -37,7 +37,7 @@ USBD_DESC_CONFIG_DEFINE(fs_cfg_desc, "FS Configuration");
 USBD_DESC_CONFIG_DEFINE(hs_cfg_desc, "HS Configuration");
 
 /* doc configuration instantiation start */
-static const uint8_t attributes = 0; /* Bus powered, no remote wake. */
+static const uint8_t attributes = USB_SCD_REMOTE_WAKEUP; /* Still bus powered. */
 
 /* Full speed configuration */
 USBD_CONFIGURATION_DEFINE(sample_fs_config,

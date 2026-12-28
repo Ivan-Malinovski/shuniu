@@ -34,6 +34,29 @@ static void fifo_route(bool on) {
   esp_rom_gpio_connect_out_signal(47, on ? SPI3_CLK_OUT_IDX : SIG_GPIO_OUT_IDX, false, false);
 }
 #include "burst.h"
+#ifdef CONFIG_SHUNIU_COLOUR
+// Only the synchronous window writer can select the previous page.
+static bool prior_window, list_window;
+static struct joined_rows joined;
+static struct header_fade fading;
+static inline const uint16_t *window_pixels(void) {
+  return prior_window ? colour_buf->neighbor : colour_buf->wire;
+}
+#endif
+// The packed cursor always tracks the native pixel position, even when
+// reading pre-converted RGB565 bytes rather than the indexed canvas.
+static inline void stage_window(struct burst_cursor *c, uint32_t *dst, unsigned words) {
+#ifdef CONFIG_SHUNIU_COLOUR
+  if (colour_buf) {
+    if (fading.sky) burst_header(&fading, c, dst, words, pixels);
+    else if (list_window) burst_list(c, dst, words, pixels, pair_words, colour_buf->wire);
+    else if (joined.split) burst_join(&joined, c, dst, words, pixels);
+    else burst_rgb(c, dst, words, pixels, window_pixels());
+    return;
+  }
+#endif
+  burst_stage(c, dst, words, pair_words);
+}
 static bool fifo_pixels(int x, int y, int w, int h) {
   spi_dev_t *hw = &GPSPI3;
   struct burst_cursor cursor = {pixels + y * 240 + x / 2, w / 2, w / 2};
@@ -42,6 +65,15 @@ static bool fifo_pixels(int x, int y, int w, int h) {
   for (int i = 0; hw->cmd.update; i++)
     if (i == 10000) return false;
   for (int left = w * h; left; left -= 32) {
+#ifdef CONFIG_SHUNIU_COLOUR
+    if (colour_buf) {
+      _Alignas(16) uint32_t words[16];
+      stage_window(&cursor, words, 16);
+      spi_ll_cpu_tx_fifo_reset(hw);
+      for (int i = 0; i < 16; i++) hw->data_buf[i] = words[i];
+    } else
+#endif
+    {
     const uint8_t *a = burst_block(&cursor);
     const uint8_t *b = burst_block(&cursor);
     spi_ll_cpu_tx_fifo_reset(hw);
@@ -49,6 +81,7 @@ static bool fifo_pixels(int x, int y, int w, int h) {
     for (int i = 0; i < 8; i++) {
       hw->data_buf[i] = pair_words[a[i]];
       hw->data_buf[i + 8] = pair_words[b[i]];
+    }
     }
     spi_ll_user_start(hw);
     for (int i = 0; hw->cmd.usr; i++)

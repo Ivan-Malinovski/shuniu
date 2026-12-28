@@ -2,7 +2,34 @@
 #include <assert.h>
 #include "receiver/gt_precision.h"
 #include <stddef.h>
+// Exhaust every raw axis position, including the former 80% centre plateau.
+static void check_usb_steps(void) {
+  struct mt_report r = {0};
+  assert(MT_USB_MAX == 11520 && MT_MM10 == 1152);
+  for (int scale = 1; scale <= 4; scale += 3)
+    for (int rot = 0; rot < 4; rot++) for (int speed = 0; speed < 3; speed++)
+      for (int axis = 0; axis < 2; axis++) {
+        int end = (axis ? 272 : 480) * scale;
+        int step = (4 + speed) * (scale == 4 ? 1 : 4);
+        if (axis ? rot >= 2 : rot == 1 || rot == 2) step = -step;
+        int first = 0, last = 0;
+        for (int v = 0; v <= end; ++v) {
+          uint8_t raw[9] = {0};
+          raw[2+2*axis] = v; raw[3+2*axis] = v >> 8;
+          bool ok = mt_frame_scaled(&r, raw, 1, rot, speed, scale, true);
+          assert(ok == (v < end));
+          if (!ok) break;
+          int pos = (axis ^ (rot & 1)) ? r.finger[0].y : r.finger[0].x;
+          assert(pos <= MT_USB_MAX);
+          if (v) assert(pos - last == step);
+          else first = pos;
+          last = pos;
+        }
+        assert(first + last == MT_USB_MAX || first + last == MT_USB_MAX - 1);
+      }
+}
 int main(void) {
+  check_usb_steps();
   struct mt_report r = {0};
   uint8_t cfg[186] = {65, 128, 7, 64, 4};
   assert(gt_scale(cfg) == 0);
@@ -17,7 +44,7 @@ int main(void) {
         uint8_t raw[9] = {0};
         int off=axis?4:2;
         raw[off]=v;raw[off+1]=v>>8;
-        assert(mt_frame_scaled(&r,raw,1,rot,speed,4));
+        assert(mt_frame_scaled(&r,raw,1,rot,speed,4,false));
         int value=(axis^(rot&1)) ? r.finger[0].y : r.finger[0].x;
         int neg=axis ? rot>=2 : rot==1 || rot==2;
         if (v==0 || v==width*4-1)
@@ -32,7 +59,7 @@ int main(void) {
     }
   }
   uint8_t invalid[9]={0,0,128,7};
-  assert(!gt_pixels(invalid,1,4) && !mt_frame_scaled(&r,invalid,1,0,1,4));
+  assert(!gt_pixels(invalid,1,4) && !mt_frame_scaled(&r,invalid,1,0,1,4,false));
   uint8_t b[41] = {0, 4, 223, 1, 15, 1, 0, 0, 0, 2, 12, 0, 66};
   assert(mt_frame(&r, b, 2, 0, 1));
   assert(r.finger[4].x == mt_axis(479, 480, 1) && r.finger[4].flags &&

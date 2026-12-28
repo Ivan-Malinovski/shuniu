@@ -23,7 +23,7 @@ Explore the Hearth dashboard, swipe between pages, and try the Typing view. Shun
 
 ## Settings
 
-Tap the cog, scroll vertically and tap a category. Swipe right to go back or close Settings. **Display → Screen Off** controls the screen; **Power → Adaptive → Deep Sleep** controls compatible V2 halves. **Status → Stats for Nerds** opens detailed diagnostics.
+Tap the cog, scroll vertically and tap a category. Swipe right to go back or close Settings. **Display → Screen Off** controls the screen; **Power → Half Power → Adaptive → Deep Sleep** controls compatible V2 halves. **Status → Stats for Nerds** opens detailed diagnostics.
 
 ![Settings category list](previews/settings.png) ![Available display rotations](previews/rotation.png)
 

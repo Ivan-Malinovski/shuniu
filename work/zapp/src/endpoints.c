@@ -15,6 +15,7 @@
 #include <dt-bindings/zmk/hid_usage_pages.h>
 #include <zmk/usb_hid.h>
 #include <zmk/hog.h>
+#include "ble_pad.h"
 #include <zmk/event_manager.h>
 #include <zmk/events/ble_active_profile_changed.h>
 #include <zmk/events/usb_conn_state_changed.h>
@@ -23,30 +24,13 @@
 #include <zephyr/logging/log.h>
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
-#define DEFAULT_TRANSPORT                                                                          \
-    COND_CODE_1(IS_ENABLED(CONFIG_ZMK_BLE), (ZMK_TRANSPORT_BLE), (ZMK_TRANSPORT_USB))
+extern bool shuniu_host_ready(void);
 
 static struct zmk_endpoint_instance current_instance = {};
 static enum zmk_transport preferred_transport =
     ZMK_TRANSPORT_USB; /* Used if multiple endpoints are ready */
 
 static void update_current_endpoint(void);
-
-#if IS_ENABLED(CONFIG_SETTINGS)
-static void endpoints_save_preferred_work(struct k_work *work) {
-    settings_save_one("endpoints/preferred", &preferred_transport, sizeof(preferred_transport));
-}
-
-static struct k_work_delayable endpoints_save_work;
-#endif
-
-static int endpoints_save_preferred(void) {
-#if IS_ENABLED(CONFIG_SETTINGS)
-    return k_work_reschedule(&endpoints_save_work, K_MSEC(CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE));
-#else
-    return 0;
-#endif
-}
 
 bool zmk_endpoint_instance_eq(struct zmk_endpoint_instance a, struct zmk_endpoint_instance b) {
     if (a.transport != b.transport) {
@@ -97,13 +81,12 @@ int zmk_endpoint_instance_to_index(struct zmk_endpoint_instance endpoint) {
 int zmk_endpoints_select_transport(enum zmk_transport transport) {
     LOG_DBG("Selected endpoint transport %d", transport);
 
+    if (transport == ZMK_TRANSPORT_BLE && !shuniu_host_ready()) return -ENOTCONN;
     if (preferred_transport == transport) {
         return 0;
     }
 
     preferred_transport = transport;
-
-    endpoints_save_preferred();
 
     update_current_endpoint();
 
@@ -237,68 +220,11 @@ int zmk_endpoints_send_mouse_report() {
 }
 #endif // IS_ENABLED(CONFIG_ZMK_POINTING)
 
-#if IS_ENABLED(CONFIG_SETTINGS)
-
-static int endpoints_handle_set(const char *name, size_t len, settings_read_cb read_cb,
-                                void *cb_arg) {
-    LOG_DBG("Setting endpoint value %s", name);
-
-    if (settings_name_steq(name, "preferred", NULL)) {
-        if (len != sizeof(enum zmk_transport)) {
-            LOG_ERR("Invalid endpoint size (got %d expected %d)", len, sizeof(enum zmk_transport));
-            return -EINVAL;
-        }
-
-        int err = read_cb(cb_arg, &preferred_transport, sizeof(enum zmk_transport));
-        if (err <= 0) {
-            LOG_ERR("Failed to read preferred endpoint from settings (err %d)", err);
-            return err;
-        }
-
-        update_current_endpoint();
-    }
-
-    return 0;
-}
-
-SETTINGS_STATIC_HANDLER_DEFINE(endpoints, "endpoints", NULL, endpoints_handle_set, NULL, NULL);
-
-#endif /* IS_ENABLED(CONFIG_SETTINGS) */
-
-static bool is_usb_ready(void) {
-#if IS_ENABLED(CONFIG_ZMK_USB)
-    return zmk_usb_is_hid_ready();
-#else
-    return false;
-#endif
-}
-
-static bool is_ble_ready(void) {
-#if IS_ENABLED(CONFIG_ZMK_BLE)
-    return zmk_ble_active_profile_is_connected();
-#else
-    return false;
-#endif
-}
-
+// Selection is deliberately volatile. A USB suspend or unplug must never send
+// typing to a standby host. BLE requires an explicit selection on every link.
 static enum zmk_transport get_selected_transport(void) {
-    if (is_ble_ready()) {
-        if (is_usb_ready()) {
-            LOG_DBG("Both endpoint transports are ready. Using %d", preferred_transport);
-            return preferred_transport;
-        }
-
-        LOG_DBG("Only BLE is ready.");
-        return ZMK_TRANSPORT_BLE;
-    }
-
-    if (is_usb_ready()) {
-        LOG_DBG("Only USB is ready.");
-        return ZMK_TRANSPORT_USB;
-    }
-
-    LOG_DBG("No endpoint transports are ready.");
-    return DEFAULT_TRANSPORT;
+    return preferred_transport == ZMK_TRANSPORT_BLE && shuniu_host_ready()
+        ? ZMK_TRANSPORT_BLE : ZMK_TRANSPORT_USB;
 }
 
 static struct zmk_endpoint_instance get_selected_instance(void) {
@@ -320,20 +246,18 @@ static struct zmk_endpoint_instance get_selected_instance(void) {
 }
 
 static int zmk_endpoints_init(void) {
-#if IS_ENABLED(CONFIG_SETTINGS)
-    k_work_init_delayable(&endpoints_save_work, endpoints_save_preferred_work);
-#endif
-
     current_instance = get_selected_instance();
 
     return 0;
 }
 
 void zmk_endpoints_clear_current(void) {
+    if (current_instance.transport == ZMK_TRANSPORT_BLE) shuniu_hog_pad_release();
     zmk_hid_keyboard_clear();
     zmk_hid_consumer_clear();
 #if IS_ENABLED(CONFIG_ZMK_POINTING)
     zmk_hid_mouse_clear();
+    zmk_endpoints_send_mouse_report();
 #endif // IS_ENABLED(CONFIG_ZMK_POINTING)
 
     zmk_endpoints_send_report(HID_USAGE_KEY);

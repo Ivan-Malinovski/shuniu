@@ -29,19 +29,39 @@ static void header(bool stationary) {
   bool full = repaint && (!stationary || was_pad != (page == PAGE_PAD));
   was_pad = page == PAGE_PAD;
   static int oldusb, oldlayer, last[2];
-  int usb = usb_ready(), l = zmk_keymap_highest_layer_active();
+  unsigned wireless = host_output_slot();
+  int usb = wireless ? 1 + wireless : usb_ready(), l = zmk_keymap_highest_layer_active();
   if (full)
     box(0, 0, PANEL_W, 39, TILE);
   if (full || oldusb != usb) {
-    box(8, 13, 48, 14, TILE);
+    const char *alias = connection_names.name[wireless];
+    int y = *alias ? 6 : 13;
+    box(0, 4, 58, 32, TILE);
     if (page == PAGE_PAD)
       text(6, 13, "EXIT", 2, AMBER);
-    else
-      text(8, 13, "USB", 2, usb ? MINT : AMBER);
+    else if (wireless) {
+      char indicator[] = "BT1";
+      indicator[2] = '0' + wireless;
+      text(8, y, indicator, 2, MINT);
+    } else text(8, y, "USB", 2, usb ? MINT : AMBER);
+    if (page != PAGE_PAD && *alias) text(3, 25, alias, 1, INK);
   }
   if (!TALL && (full || oldlayer != l)) {
     box(62, 13, 86, 14, TILE);
     text(62, 13, layer_name(l), 2, DIM);
+  }
+  static bool had_leaf;
+  if (full || had_leaf != supply.portable) {
+    // Between the transport and left battery in portrait; clear of aliases.
+    int x = TALL ? 58 : 170;
+    box(x, 12, 12, 12, TILE);
+    if (supply.portable) {
+      static const uint8_t leaf[] = {7, 31, 61, 59, 23, 8};
+      for (int row = 0; row < 6; row++)
+        for (int col = 0; col < 6; col++)
+          if (leaf[row] & BIT(5-col)) box(x + col*2, 12 + row*2, 2, 2, MINT);
+    }
+    had_leaf = supply.portable;
   }
   oldusb = usb;
   oldlayer = l;
@@ -102,9 +122,21 @@ static void signal_line(void) {
 }
 // Only changed tiles reach the LCD. Rate-limit feedback, not USB reports.
 #include "pad_marks.inc"
+#ifdef CONFIG_SHUNIU_PAD_PROBE
+#include "pad_probe.inc"
+#endif
+static inline bool pad_feedback_due(uint32_t elapsed) {
+#ifdef CONFIG_SHUNIU_PAD_PROBE
+  if (!menu && probe_due()) return true;
+#endif
+  return marks_changed && (!mark_count || elapsed >= 16);
+}
 static void pad_marks(void) {
   int w = PANEL_W, h = CONTENT_END - 97;
   restore_marks();
+#ifdef CONFIG_SHUNIU_PAD_PROBE
+  if (probe_due()) probe_draw();
+#endif
   for (unsigned i = 0; i < mark_count; i++) {
     int x = marks[i].x, y = marks[i].y;
     for (int dy = -16; dy <= 16; dy++) {
@@ -129,10 +161,24 @@ static void pad_surface(void) {
     for (int x = 20; x < w - 15; x += 16)
       if (abs(y - cy) > 38 || abs(x - w / 2) > 114)
         box(x, y, 2, 2, SKY);
-  text(w / 2 - 72, cy - 33, "TOUCHPAD", 3, AMBER);
-  text(w / 2 - (native_pad ? 102 : 96), cy - 2,
-       native_pad ? "NATIVE MULTITOUCH" : "MOUSE   2 SCROLL", 2, INK);
-  text(w / 2 - 102, cy + 21, "HOLD TOP FOR MODE", 2, DIM);
+#ifdef CONFIG_SHUNIU_PAD_PROBE
+  if (pad_route(native_pad) == USB_NATIVE) probe_draw();
+  else
+#endif
+  {
+    text(w / 2 - 72, cy - 33, "TOUCHPAD", 3, AMBER);
+    enum pad_route route = pad_route(native_pad);
+    const char *label = route == BT_KEYS_ONLY ? "KEYBOARD ONLY" :
+                        route == BT_NATIVE ? "BT MULTITOUCH" :
+                        route == BT_MOUSE ? "BT MOUSE  2 SCROLL" :
+                        route == USB_NATIVE ? "NATIVE MULTITOUCH" : "MOUSE   2 SCROLL";
+    text(w / 2 - 6 * (int)strlen(label), cy - 2, label, 2, INK);
+    if (host_output_slot()) {
+      char info[] = "BLUETOOTH 1";
+      info[10] = '0' + host_output_slot();
+      text(w / 2 - 66, cy + 21, info, 2, DIM);
+    } else text(w / 2 - 102, cy + 21, "HOLD TOP FOR MODE", 2, DIM);
+  }
   stroke_count = 0; // the new background supersedes every saved stroke
   pad_marks();
 }

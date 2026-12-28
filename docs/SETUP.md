@@ -110,13 +110,15 @@ Run `shuniu devices` with the [Rust CLI](CLI.md). Replace `ID` with the matching
 8. Run the status command again.
 9. Check for `remembered: true` on each side.
 10. Run `shuniu metadata --device ID`.
-11. Check for `loaded=2` and `malformed=0`.
+11. Check for `malformed=0`. With only the two halves bonded, expect `loaded=2`. This counts all bonds loaded at startup, so a saved [Bluetooth host](CONNECTIONS.md) can raise the count after reboot. Do not erase bonds to force a count of two.
 
 If a half does not connect, check its power supply. Press its reset button once. If the fault continues, see [Troubleshooting](TROUBLESHOOTING.md).
 
 **CAUTION:** For recovery, use only an approved image with the correct checksum and partition layout. Do not use a backup from another device.
 
 ### Optional checks
+
+For the current experiments use the [Guition desk checklist](GUITION-TEST.md), including the colour reference and vector comparison builds.
 
 - Test the keyboard and touchpad without the companion.
 - To check the clock and telemetry, [start the Rust companion](COMPANION.md#try-it-in-a-terminal).

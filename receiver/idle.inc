@@ -18,10 +18,13 @@ static void notify_agents(bool idle) {
     }
   }
   uint32_t age = now - since;
-  bool visible = kind != QUIET && age < 3200;
+  if ((timer_prefs.flags & FT_QUIET) && countdown.phase == FT_WORK && countdown.deadline)
+    kind = QUIET;
+  bool finished = countdown.phase == FT_DONE;
+  bool visible = finished || (kind != QUIET && age < 3200);
   if (visible || painted) {
     int bg = idle || menu ? BG : TILE;
-    int color = kind == BLOCKED ? AMBER : MINT;
+    int color = finished || kind == BLOCKED ? AMBER : MINT;
     int center = PANEL_W / 2;
     box(center - 60, 0, 120, 4, bg);
     if (visible) {
@@ -39,11 +42,16 @@ static void ambient_view(void) {
   int scale = TALL ? 8 : 11;
   int now = display_time();
   char value[16];
-  clock_text(value, display_minutes(now));
+  bool timer = countdown.phase && (timer_prefs.flags & FT_AMBIENT);
+  clock_text(value, timer ? focus_left(countdown) : display_minutes(now));
   box(0, cy - 88, PANEL_W, 160, BG);
-  text(cx - 29 * scale / 2, cy - 60, value, scale, INK);
-  if (now < 0) {
-    time_label(value, now);
+  text(cx - 29 * scale / 2, cy - 60, value, scale, timer ? timer_ink() : INK);
+  if (timer) {
+    const char *label = timer_label();
+    text(cx - 6 * (int)strlen(label), cy - 84, label, 2, timer_ink());
+  } else if (now < 0 || estimated_time(now)) {
+    if (estimated_time(now)) strcpy(value, "ESTIMATED");
+    else time_label(value, now);
     text(cx - 6 * (int)strlen(value), cy - 84, value, 2, AMBER);
   }
   for (int i = 0; i < 2; i++) {

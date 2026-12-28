@@ -1,5 +1,13 @@
-#include "multitouch.h"
+#include "ble_pad.h"
 #include "pad.h"
+uint8_t bt_mouse_slots;
+static int load_bt_pad(const char *key, size_t len, settings_read_cb read,
+                       void *arg, void *unused) {
+  uint8_t value;
+  if ((!key || !*key) && len == 1 && read(arg, &value, 1) == 1 && value < (1u << HOST_SLOTS))
+    bt_mouse_slots = value;
+  return 0;
+}
 static bool native_pad = true, mt_active;
 static struct mt_queue pending;
 static struct mt_report contacts;
@@ -32,23 +40,18 @@ static void mark_fingers(const uint8_t *b, unsigned n) {
     marks[j].y = y;
   }
 }
-static void mt_flush(void) {
-  if (pending.count && usb_ready() && !mt_submit(&pending.reports[pending.head])) {
-    pending.head = (pending.head + 1) % 8;
-    pending.count--;
-  }
-}
-static void mt_input(const uint8_t *b, unsigned n) {
-  struct mt_report next = contacts;
-  if (!mt_frame_scaled(&next, b, n, turn, sensitivity, gt_factor))
+#include "mt_delivery.inc"
+static void mt_packet(const uint8_t *raw, unsigned n, struct touch_info info) {
+#ifdef CONFIG_SHUNIU_PAD_EARLY
+  if (info.hint) {
+    mt_input_hint(raw, n, info.cycles, true, info.early_x, info.early_y);
     return;
-  contacts = next;
-  mt_active = n != 0;
-  mt_push(&pending, next);
-  mt_flush();
+  }
+#endif
+  mt_input(raw, n, info.cycles);
 }
 #include <zmk/hid.h>
-#include <zmk/usb_hid.h>
+#include <zmk/endpoints.h>
 static struct pad_state pad;
 static bool tracking, release_pending;
 static unsigned buttons;
@@ -60,7 +63,7 @@ static void pointer_report(struct pad_event e) {
   zmk_hid_mouse_buttons_press(e.button);
   zmk_hid_mouse_movement_set(e.dx, e.dy);
   zmk_hid_mouse_scroll_set(e.sx, e.sy);
-  int rc = zmk_usb_hid_send_mouse_report();
+  int rc = zmk_endpoints_send_mouse_report();
   zmk_hid_mouse_movement_set(0, 0);
   zmk_hid_mouse_scroll_set(0, 0);
   if (!rc) {
@@ -71,25 +74,41 @@ static void pointer_report(struct pad_event e) {
   }
   release_pending = rc && !e.button && buttons;
 }
+#ifdef CONFIG_SHUNIU_PAD_PROBE
+#include "pad_probe.h"
+static struct pad_probe probe;
+#endif
 static void stop_pad(void) {
+#ifdef CONFIG_SHUNIU_PAD_PROBE
+  probe = (struct pad_probe){0};
+#endif
   mark_fingers(NULL, 0);
   if (mt_active)
-    mt_input(NULL, 0);
+    mt_input(NULL, 0, 0);
   pointer_report((struct pad_event){0});
   pad = (struct pad_state){0};
   tracking = false;
 }
-static int pad_input(const uint8_t *b, unsigned n) {
+static int pad_input(const uint8_t *b, unsigned n, struct touch_info info) {
+  uint32_t sampled = info.stamp;
   mark_fingers(b, n);
-  if (native_pad) {
+  // A report handled by the reader is for visual feedback only. Never
+  // resubmit it, including after a route or USB lifecycle change.
+  enum pad_route route = pad_route(native_pad);
+  if (route == USB_NATIVE || route == BT_NATIVE) {
     pad_seen = k_uptime_get_32();
+#ifdef CONFIG_SHUNIU_PAD_PROBE
+    if (route == USB_NATIVE) probe_sample(&probe, gt_factor == 4 ? gt_raw : b, n, sampled);
+#endif
     atomic_set(&activity, pad_seen);
-    if (usb_ready())
-      mt_input(gt_factor == 4 ? gt_raw : b, n);
+    if (info.forwarded) return -1;
+    if (route == BT_NATIVE || usb_ready())
+      mt_packet(gt_factor == 4 ? gt_raw : b, n, info);
     else
       stop_pad();
     return -1;
   }
+  if (info.forwarded) return -1;
   int x = 0, y = 0;
   for (int j = 0; j < n && j < 3; j++) {
     int a = b[2 + 8 * j] + 256 * b[3 + 8 * j],
@@ -108,8 +127,8 @@ static int pad_input(const uint8_t *b, unsigned n) {
   }
   pad_seen = k_uptime_get_32();
   atomic_set(&activity, pad_seen);
-  struct pad_event e = pad_sample(&pad, n, x, y, pad_seen);
-  if (usb_ready()) {
+  struct pad_event e = pad_sample(&pad, n, x, y, sampled);
+  if (route == BT_MOUSE || (route == USB_MOUSE && usb_ready())) {
     static int carry_x, carry_y;
     if (!n)
       carry_x = carry_y = 0;

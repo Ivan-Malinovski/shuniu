@@ -26,6 +26,12 @@ static int i2c_write(int device, uint8_t *buf, size_t size, int addr) {
   acks++;
   return fail == 3;
 }
+static unsigned slowdowns;
+static bool touch_rate(bool fast) {
+  assert(!fast && fail);
+  slowdowns++;
+  return true;
+}
 #include "receiver/gt911.inc"
 int main(void) {
   uint8_t result[41];
@@ -46,6 +52,8 @@ int main(void) {
       reads = acks = 0;
       assert(read_contacts(result, active) == -1 && acks == (fail == 3));
     }
+    assert(slowdowns == 3);
+    slowdowns = 0;
     fail = 0;
   }
   gt_factor = 4;

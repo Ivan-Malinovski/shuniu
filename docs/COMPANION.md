@@ -4,11 +4,17 @@ Use **one companion per desktop user**. Choose the [native Rust tray](../host/RE
 
 Typing and touchpad gestures work without a companion. The local clock, date, system metrics and agent states need a host feed.
 
+With matching firmware, a dashboard update also carries the local clock. If the receiver does not acknowledge the clock extension, the companion sends the original separate time update. No extra flag or service is required. See [USB transport](ARCHITECTURE.md#trace-a-host-update).
+
 ## Without the companion
 
-Home shows receiver uptime (hours:minutes, plus completed days), keyboard link readiness and WPM. Ambient mode shows labelled uptime and both batteries. Swipe between Home, Layers, Typing and Touchpad. Settings and page indicators follow the available pages; hiding a page is still remembered.
+Before the first time sync, Home shows receiver uptime (hours:minutes, plus completed days), keyboard link readiness and WPM. Ambient mode shows labelled uptime and both batteries. Swipe between Home, Layers, Typing and Touchpad. Settings and page indicators follow the available pages; hiding a page is still remembered.
 
-Agents and System return with the next dashboard packet. After nine seconds without one, those pages disappear; if you were viewing either, Shuniu returns to Home. The clock is independent: a time-only update works without enabling extra pages, and expires after 75 seconds.
+Agents and System return with the next dashboard packet. After nine seconds without one, those pages disappear; if you were viewing either, Shuniu returns to Home. The clock is independent: a time-only update works without enabling extra pages. After 75 seconds without a time update, Home and the ambient clock replace the date or label with **ESTIMATED** and continue from the last local time while powered. The small clock beside a timer dims instead. The host supplies whole minutes, so the estimate can start nearly a minute behind and drift; it cannot track daylight-saving or timezone changes until the next sync. Restarting returns to uptime until a new sync. See [performance trials](PERFORMANCE.md) for optional overnight dimming.
+
+## Countdown notifications
+
+[Timer and Pomodoro](CLI.md#timer-and-pomodoro) run on the receiver without the companion. With **Settings → Timer → Options → Desktop** enabled (default), a connected Linux or macOS companion can send one **Timer finished** desktop notification. This is best effort: the companion must read the event within ten seconds of expiry and the OS must allow notifications. No agent or usage flags are needed. Pomodoro transitions do not send notifications.
 
 ## Try it in a terminal
 

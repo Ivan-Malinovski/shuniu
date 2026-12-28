@@ -4,6 +4,14 @@ cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
 flags=(-std=c11 -O2 -Ireceiver)
+if [[ ${1:-} == --preview ]]; then
+  export SHUNIU_SIM_PREVIEW=1
+  shift
+  if [[ ${1:-} == --lakeside ]]; then
+    export SHUNIU_SIM_LAKESIDE=1
+    shift
+  fi
+fi
 case ${1:-} in
   --check|--ppm|--sanitize|--bench)
     [[ $1 != --sanitize ]] || flags+=(-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)

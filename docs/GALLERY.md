@@ -1,6 +1,6 @@
 # Shuniu on the desk
 
-[The enclosure](#the-enclosure) · [A day at home](#a-day-at-home) · [Typing and touch](#typing-and-touch) · [Portrait](#portrait) · [Settings](#settings)
+[The enclosure](#the-enclosure) · [A day at home](#a-day-at-home) · [Typing and touch](#typing-and-touch) · [Portrait](#portrait) · [Colour themes](#colour-themes) · [Settings](#settings)
 
 ## The enclosure
 
@@ -50,6 +50,14 @@ Turn the screen upright to fit a narrower gap between the keyboard halves. From 
   <img src="previews/gallery/portrait-settings.png" width="30%" alt="All six Settings categories in portrait orientation">
 </p>
 
+## Colour themes
+
+Left to right: **Blue Lagoon+**, **NOIR Dark**, **NOIR Light**. The rows show Home, a running focus timer and Display settings. Anti-alias is set to **Off** in all nine views to show the native lettering and controls. These are 480 × 272 simulator captures, not the HTML mockups or photographs of the device.
+
+[![A chrome watch beside a clownfish and two minimalist black-and-white clocks, with their timer and settings screens](previews/themes.png)](previews/themes.png)
+
+[Try the themes without a board](SIMULATOR.md#colour-themes) · [Build a theme](../receiver/THEMING.md) · [Artwork and credits](../receiver/themes/art/README.md)
+
 ## Settings
 
 <p align="center">
@@ -58,5 +66,11 @@ Turn the screen upright to fit a narrower gap between the keyboard halves. From 
 </p>
 
 Open **Display → Rotation** to choose which angles are available. Swipe right to go back.
+
+## Shunya in orbit
+
+![Simulated Typing screen with Shunya turning around at the split keyboard](previews/shunya.gif)
+
+[Try the offline turntable](shunya.html) · [Colour-build controls and results](ORBIT.md). The simulator captured these frames; this is not footage of the physical LCD.
 
 [Back to Shuniu](../README.md) · [Try the simulator](SIMULATOR.md) · [Hardware checklist](HARDWARE.md)

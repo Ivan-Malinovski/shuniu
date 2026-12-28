@@ -12,6 +12,12 @@ Run `bash tools/release-check.sh` after bootstrap from a reviewed checkout with 
 
 ## Hardware evidence and open tests
 
+Checked items below are historical prototype results, not approval of the current changes. Use the [Guition desk checklist](GUITION-TEST.md) to record new hardware results separately.
+
+- [ ] Verify the boot keyboard and USB wake with host permission enabled and denied. Previous suspend/resume coverage did not test a keyboard wake request.
+- [ ] Compare colour and vector builds, standby wake sources, companion compatibility and the unresolved first-motion symptom.
+- [ ] Verify a Bluetooth host alongside both halves, exclusive keyboard and pointer routing, and a power-only cold start.
+
 - [ ] Verify authorized test identity, serial-scoped Linux access and the exact recovery image on approved hardware.
 - [x] Reconnect an already paired set after a receiver flash and verify both subscriptions and advancing press counters.
 - [x] On Linux, unplug the receiver while holding Shift, release Shift and reconnect USB. No stuck modifier. One run needed a left-half reset; on repeat both halves subscribed automatically within 2.85 seconds of receiver boot.
@@ -26,7 +32,9 @@ Run `bash tools/release-check.sh` after bootstrap from a reviewed checkout with 
 
 ## Verified locally
 
-- `bash tools/check-host.sh`: 19 Python tests covering layout profiles, mocked flash, USB selection and plugin examples, 13 C programs and a [2,064-scene simulator gate](SIMULATOR.md) covering input delivery, geometry, touchpad, multitouch, repaint, shortcuts and dashboard state.
+- `bash tools/check-host.sh`: 19 Python tests covering layout profiles, mocked flash, USB selection and plugin examples, 19 C programs and a [2,952-scene simulator gate](SIMULATOR.md) covering input delivery, geometry, touchpad, multitouch, repaint, shortcuts and dashboard state.
+- Guition working tree based on `071e535` **with local changes**, not that commit alone: scene digest `a38406093dcfdc2e`; `cargo test --offline --locked --no-default-features --manifest-path host/Cargo.toml -j2` passed 47 tests, with the live playback test ignored. Default and combined vector configurations from the [desk checklist](GUITION-TEST.md#which-build-tests-what) compiled in isolated synthetic workspaces. S3 vector opcodes were present in the linked image. No device write, speed, current, wake or pairing result follows from these checks.
+- Offline capture fixtures used 255 data reports for a solid RGB565 screen and 4,503 for an incompressible one. These are packet counts, not measured USB throughput. The elapsed time on actual artwork is unknown.
 - On 2026-12-22 a fresh dependency download verified both SDK archives and all seven ESP32-S3 libraries. Tests and two builds from staged source with an empty HOME, minimal PATH and synthetic profiles passed on Linux x86-64. Both fresh-workspace builds yielded SHA-256 `0ad99c8470a2d669c5dc04c8055be83ba6fd0e0c92acec26513c226c70bde1a4`.
 - The earlier locally installed dependency tree yielded `d789c2d794934aa1ba8918218dcb19eb0274443c5ed763c402a5434d151b51af` despite matching the Zephyr version string. The cause remains open. Do not claim cross-environment reproducibility or flash smoke-test images.
 - On 2026-12-23 the candidate enumerated on Linux with the private test ID. Both paired V2 halves reconnected; both press counters and Rust companion telemetry advanced. The GT911 returned the stock 480×272 table and then 1920×1088 with filter 0 after explicit CLI commands. This covers one existing installation, not first-time pairing, recovery or a permanent USB identity.

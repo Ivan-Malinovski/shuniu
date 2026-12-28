@@ -106,9 +106,9 @@ static void stats_view(void) {
   stats_text(0, end, width, menu == 8 ? "BOOT" : "LIVE", DIM);
   if (menu == 6) {
     stats_number(1, end, width, k_uptime_get() / 1000, INK);
-    stats_text(2, end, width, usb_ready() ? "READY" : "OFF", usb_ready() ? MINT : AMBER);
+    stats_text(2, end, width, usb_connected() ? "READY" : "OFF", usb_connected() ? MINT : AMBER);
     stats_number(3, end, width, panel_counter(0), INK);
-    stats_text(4, end, width, native_pad ? "NATIVE" : "MOUSE", INK);
+    stats_text(4, end, width, pad_route(native_pad) == BT_NATIVE ? "BT NATIVE" : pad_route(native_pad) == USB_NATIVE ? "NATIVE" : pad_route(native_pad) == BT_KEYS_ONLY ? "OFF" : "MOUSE", INK);
     for (int row = 5; row <= 6; row++) {
       uint32_t stamp = atomic_get(row == 5 ? &agent_stamp : &clock_stamp);
       if (stamp) stats_number(row, end, width, (k_uptime_get_32() - stamp) / 1000, INK);

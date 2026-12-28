@@ -34,6 +34,21 @@ static inline uint32_t signature_of(const uint8_t *p) {
   return h;
 }
 typedef void (*tile_writer)(int, int, int, int);
+static inline void send_tiles(uint32_t changed[TILE_ROWS], tile_writer send) {
+  // Coalesce adjacent runs. A large background becomes one write instead of
+  // hundreds of windows; sparse glyphs skip the background entirely.
+  for (int y = 0; y < TILE_ROWS; y++)
+    while (changed[y]) {
+      int x = __builtin_ctz(changed[y]);
+      int width = __builtin_ctz(~(changed[y] >> x));
+      uint32_t run = ((1u << width) - 1u) << x;
+      int bottom = y;
+      do {
+        changed[bottom++] &= ~run;
+      } while (bottom < TILE_ROWS && (changed[bottom] & run) == run);
+      send(x * 16, y * 8, width * 16, (bottom - y) * 8);
+    }
+}
 static inline unsigned present_tiles(struct tile_cache *c, const uint8_t *frame,
                                      tile_writer send) {
   unsigned count = 0;
@@ -55,18 +70,6 @@ static inline unsigned present_tiles(struct tile_cache *c, const uint8_t *frame,
     }
   }
   c->pending = false;
-  // Coalesce adjacent runs. A large background becomes one write instead of
-  // hundreds of windows; sparse glyphs skip the background entirely.
-  for (int y = 0; y < TILE_ROWS; y++)
-    while (changed[y]) {
-      int x = __builtin_ctz(changed[y]);
-      int width = __builtin_ctz(~(changed[y] >> x));
-      uint32_t run = ((1u << width) - 1u) << x;
-      int bottom = y;
-      do {
-        changed[bottom++] &= ~run;
-      } while (bottom < TILE_ROWS && (changed[bottom] & run) == run);
-      send(x * 16, y * 8, width * 16, (bottom - y) * 8);
-    }
+  send_tiles(changed, send);
   return count;
 }

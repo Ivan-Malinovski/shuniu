@@ -30,10 +30,18 @@ static const char *layer_name(int l) {
 }
 // A negative value encodes elapsed minutes; wall time includes packed date bits.
 static int display_time(void) {
+  static uint32_t prior_stamp;
+  static int64_t anchor;
   uint32_t stamp = atomic_get(&clock_stamp);
-  if (fresh(k_uptime_get_32(), stamp, 75000))
-    return atomic_get(&clock_data);
-  return -1 - (int)(k_uptime_get() / 60000);
+  int64_t now = k_uptime_get();
+  if (!stamp) { prior_stamp = 0; return -1 - (int)(now / 60000); }
+  // Extend the current host sample to 64 bits once. Do not treat it as a
+  // new sync each time the lower half of uptime wraps around.
+  if (stamp != prior_stamp) {
+    prior_stamp = stamp;
+    anchor = now - (uint32_t)(now - stamp);
+  }
+  return hold_time(atomic_get(&clock_data), now - anchor);
 }
 static void time_label(char *label, int now) {
   // Keep the label within the 12-character date field.
@@ -152,10 +160,11 @@ static void home_footer(int y, int state) {
     bool hold = sep && !strncmp(prior.card, current.card, sep - prior.card + 1);
     int left = hold ? 38 : 0;
     box(left, y - 1, PANEL_W - left, 16, BG);
-    footer_clip = y - 1;
+    clip_top = y - 1;
+    clip_bottom = clip_top + 16;
     footer_draw(y - step, &prior, !hold);
     footer_draw(y + 16 - step, &current, !hold);
-    footer_clip = 0;
+    clip_top = clip_bottom = 0;
   } else {
     footer_rolling = false;
     box(0, y - 1, PANEL_W, 16, BG);
@@ -164,6 +173,7 @@ static void home_footer(int y, int state) {
 }
 static void home_view(void) {
   static int last_clock;
+  static unsigned last_timer;
   static const char *const days[] = {"MON", "TUE", "WED", "THU",
                                      "FRI", "SAT", "SUN"};
   static const char *const months[] = {"",    "JAN", "FEB", "MAR", "APR",
@@ -172,19 +182,57 @@ static void home_view(void) {
   int ground = CONTENT_END - 56;
   int now = display_time();
   char buf[24];
-  if (living_hearth(ground, now, repaint) || last_clock != now) {
+  unsigned stamp = timer_stamp();
+  bool themed = custom_face();
+  if ((themed ? repaint : living_hearth(ground, now, repaint || (last_timer && !stamp))) ||
+      last_clock != now || last_timer != stamp) {
+    // Keep a useful indexed clock for the USB mirror, but skip cabin motion.
+    if (themed) box(0, 39, PANEL_W, ground - 39, TILE);
+    last_timer = stamp;
     int scale = TALL ? 8 : 7, x = TALL ? 20 : 14, y = TALL ? 66 : 46;
-    clock_text(buf, display_minutes(now));
-    box(x, y, 29 * scale, 7 * scale, TILE);
-    text(x, y, buf, scale, INK);
-    if (now >= 0)
-      snprintk(buf, sizeof buf, "%s %02d %s", days[(now >> 11) & 7],
-               (now >> 14) & 31, months[(now >> 19) & 15]);
-    else
-      time_label(buf, now);
-    int date_y = y + scale * 7 + 6;
-    box(x, date_y, 144, 14, TILE);
-    text(x, date_y, buf, 2, AMBER);
+    bool compact = stamp && !TALL && tray;
+    if (compact) {
+      // Clear the full clock including the previous date before shrinking it.
+      box(x, y, 29 * scale, 7 * scale + 20, TILE);
+      scale = 6;
+    }
+    int date_y = y + scale * 7 + (compact ? 8 : 6);
+    int w = 29 * scale;
+    box(x, y, w, 7 * scale, TILE);
+    if (stamp) {
+      int tint = timer_ink();
+      clock_text(buf, focus_left(countdown));
+      text(x, y, buf, scale, tint);
+      box(x, date_y, w, 14, TILE);
+      text(x, date_y, timer_label(), 2, tint);
+      if (now >= 0) {
+        clock_text(buf, display_minutes(now));
+        text(x + w - 58, date_y, buf, 2, estimated_time(now) ? DIM : INK);
+      }
+      if (!compact && countdown.round)
+        for (int i = 0; i < timer_prefs.rounds; i++)
+          box(x + 78 + i * 8, date_y + 4, 5, 6,
+              i < countdown.round ? tint : SKY);
+      if (!compact) {
+        int bar = y + 7 * scale + 1;
+        box(x, bar, w, 3, SKY);
+        int fill = w * ((countdown.total_ms - countdown.left_ms) / 1000) /
+                   (countdown.total_ms / 1000);
+        if (fill)
+          box(x, bar, fill, 3, tint);
+      }
+    } else {
+      clock_text(buf, display_minutes(now));
+      text(x, y, buf, scale, INK);
+      if (estimated_time(now)) strcpy(buf, "ESTIMATED");
+      else if (now >= 0)
+        snprintk(buf, sizeof buf, "%s %02d %s", days[(now >> 11) & 7],
+                 (now >> 14) & 31, months[(now >> 19) & 15]);
+      else
+        time_label(buf, now);
+      box(x, date_y, 144, 14, TILE);
+      text(x, date_y, buf, 2, AMBER);
+    }
     last_clock = now;
   }
   unsigned links = panel_links();
@@ -214,6 +262,10 @@ static void typing_view(void) {
     box(x - 17, y + 66, 34, 14, BG);
     text(x - 17, y + 66, play.game ? "APM" : "WPM", 2, AMBER);
     prior_game = play.game;
+  }
+  if (orbit_on) {
+    slap_watch(now);
+    return;
   }
   // With the landscape tray open she moves right, clear of the page dots.
   int cat = TALL ? 146 : tray ? 394 : 362;

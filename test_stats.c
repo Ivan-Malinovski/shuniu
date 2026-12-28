@@ -31,7 +31,12 @@ void lat_read(unsigned stream, struct lat_summary *out, uint16_t *error) {
 int panel_counter(unsigned index) { assert(index < 18); return -123; }
 static unsigned panel_links(void) { return links; }
 static int panel_signal(int side) { return side ? -105 : 127; }
-static bool usb_ready(void) { return true; }
+#include "receiver/connections.h"
+unsigned host_output_slot(void) { return 0; }
+uint8_t bt_mouse_slots;
+bool host_pad_ready(void) { return false; }
+bool host_mouse_ready(void) { return false; }
+static bool usb_connected(void) { return true; }
 static unsigned k_uptime_get_32(void) { return 123456; }
 static unsigned k_uptime_get(void) { return 123456; }
 static void box(int x, int y, int w, int h, int color) {

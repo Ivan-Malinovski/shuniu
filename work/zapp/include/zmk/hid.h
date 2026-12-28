@@ -253,9 +253,15 @@ static const uint8_t zmk_hid_report_desc[] = {
     HID_END_COLLECTION,
     HID_END_COLLECTION,
 #endif // IS_ENABLED(CONFIG_ZMK_POINTING)
+#if defined(SHUNIU_HOG)
+    // Only the Bluetooth map needs a shared digitizer collection. USB has a
+    // separate digitizer interface and keeps its private management feature.
+    BLE_PAD_DESCRIPTOR,
+#else
     // Private vendor feature report: 63 bytes + ID, no additional input endpoint.
     0x06,0x58,0xff,0x09,1,0xa1,1,0x85,7,0x09,2,0x15,0,0x26,255,0,
     0x75,8,0x95,63,0xb1,2,0xc0,
+#endif
 };
 
 #if IS_ENABLED(CONFIG_ZMK_USB_BOOT)

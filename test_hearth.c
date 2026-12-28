@@ -2,6 +2,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include "receiver/theme.h"
+#include "receiver/receiver_power.h"
+static struct receiver_power supply;
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 static int TALL, tray, draws, smoke_only;
 static struct { int still; } prefs;

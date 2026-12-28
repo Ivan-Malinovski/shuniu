@@ -23,11 +23,30 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 static atomic_t kb_ready, mt_epoch;
 uint32_t mt_usb_epoch(void) { return atomic_get(&mt_epoch); }
 static void sync_reports(void);
-static uint32_t kb_duration;
+#include "usb_keyboard.h"
+BUILD_ASSERT(IS_ENABLED(CONFIG_ZMK_HID_REPORT_TYPE_HKRO) &&
+             sizeof(struct zmk_hid_keyboard_report) == KB_BYTES &&
+             ZMK_HID_REPORT_ID_KEYBOARD == KB_ID);
+static atomic_t kb_duration, kb_boot, wake_requested;
+static int keyboard_input(uint8_t id, uint16_t len, uint8_t *buf);
+K_SEM_DEFINE(report_ready, 0, 1);
 static struct usbd_context *ctx;
 bool zmk_usb_is_hid_ready(void) { return atomic_get(&kb_ready) != 0; }
 enum zmk_usb_conn_state zmk_usb_get_conn_state(void) {
     return zmk_usb_is_hid_ready() ? ZMK_USB_CONN_HID : ZMK_USB_CONN_NONE;
+}
+extern unsigned host_output_slot(void);
+extern void panel_signal_work(void);
+static void try_wake(struct k_work *work) {
+    // Zephyr additionally verifies SET_FEATURE(DEVICE_REMOTE_WAKEUP) and
+    // suspend state under the USB lock. Never block the split input callback.
+    if (atomic_get(&wake_requested) && zmk_usb_is_hid_ready() && !host_output_slot())
+        usbd_wakeup_request(ctx);
+}
+static K_WORK_DELAYABLE_DEFINE(wake_work, try_wake);
+static void clear_wake(void) {
+    atomic_clear(&wake_requested);
+    k_work_cancel_delayable(&wake_work);
 }
 static void notify(struct k_work *work) {
     raise_zmk_usb_conn_state_changed((struct zmk_usb_conn_state_changed){.conn_state=zmk_usb_get_conn_state()});
@@ -37,20 +56,25 @@ static void kb_iface_ready(const struct device *dev, const bool ready)
 {
 	LOG_INF("HID device %s interface is %s",
 		dev->name, ready ? "ready" : "not ready");
+	clear_wake();
+	atomic_clear(&kb_boot); // usbd_hid_enable defaults to report protocol
+	atomic_clear(&kb_duration);
 	atomic_set(&kb_ready, ready);
 	atomic_inc(&mt_epoch);
 	sync_reports();
+	panel_signal_work();
 	k_work_submit(&status_work);
 }
 
 #include <zephyr/sys/byteorder.h>
 #include "latency.inc"
-#include "control.inc"
 #include "digitizer.inc"
+#include "control.inc"
 static int kb_get_report(const struct device *dev,
 			 const uint8_t type, const uint8_t id, const uint16_t len,
 			 uint8_t *const buf)
 {
+	if (type == HID_REPORT_TYPE_INPUT) return keyboard_input(id, len, buf);
 	if (id == 7 && type == HID_REPORT_TYPE_FEATURE) return control_read(buf,len);
 	LOG_WRN("Get Report not implemented, Type %u ID %u", type, id);
 
@@ -61,7 +85,11 @@ static int kb_set_report(const struct device *dev,
 			 const uint8_t type, const uint8_t id, const uint16_t len,
 			 const uint8_t *const buf)
 {
-	if (id == 7 && type == HID_REPORT_TYPE_FEATURE) return control_write(buf,len);
+	if (id == 7 && type == HID_REPORT_TYPE_FEATURE) {
+		int rc = control_write(buf, len);
+		if (!rc) panel_signal_work();
+		return rc;
+	}
 	if (type != HID_REPORT_TYPE_OUTPUT) {
 		LOG_WRN("Unsupported report type");
 		return -ENOTSUP;
@@ -69,22 +97,26 @@ static int kb_set_report(const struct device *dev,
 	return 0;
 }
 
-/* Idle duration is stored but not used to calculate idle reports. */
+/* Only the keyboard is repeated, never motion or vendor traffic. */
 static void kb_set_idle(const struct device *dev,
 			const uint8_t id, const uint32_t duration)
 {
 	LOG_INF("Set Idle %u to %u", id, duration);
-	kb_duration = duration;
+	if (id == 0 || id == KB_ID) {
+		atomic_set(&kb_duration, duration);
+		k_sem_give(&report_ready);
+	}
 }
 
 static uint32_t kb_get_idle(const struct device *dev, const uint8_t id)
 {
-	LOG_INF("Get Idle %u to %u", id, kb_duration);
-	return kb_duration;
+	return id == 0 || id == KB_ID ? atomic_get(&kb_duration) : 0;
 }
 
 static void kb_set_protocol(const struct device *dev, const uint8_t proto)
 {
+	atomic_set(&kb_boot, proto == 0);
+	sync_reports();
 	LOG_INF("Protocol changed to %s",
 		proto == 0U ? "Boot Protocol" : "Report Protocol");
 }
@@ -112,6 +144,7 @@ static void msg_cb(struct usbd_context *const usbd_ctx,
 {
 	LOG_INF("USBD message: %s", usbd_msg_type_string(msg->type));
 
+	if (msg->type == USBD_MSG_RESUME) clear_wake();
 	if (msg->type == USBD_MSG_RESUME || msg->type == USBD_MSG_SUSPEND) {
 		atomic_inc(&mt_epoch);
 		sync_reports();
@@ -169,7 +202,21 @@ struct packet { uint32_t arrival; bool timed; uint8_t len, data[64]; };
 STATE_QUEUE(reports, struct packet, 32, 3)
 static struct reports outgoing;
 static struct k_spinlock report_lock;
-K_SEM_DEFINE(report_ready, 0, 1);
+static struct packet current_keyboard(void) {
+    struct packet p = outgoing.latest[KB_ID - 1]; // caller owns report_lock
+    if (!p.len) p = (struct packet){.len = KB_BYTES, .data = {KB_ID}};
+    return p;
+}
+static int keyboard_input(uint8_t id, uint16_t len, uint8_t *buf) {
+    bool boot = atomic_get(&kb_boot);
+    if (id != (boot ? 0 : KB_ID)) return -ENOTSUP;
+    k_spinlock_key_t key = k_spin_lock(&report_lock);
+    struct packet p = current_keyboard();
+    k_spin_unlock(&report_lock, key);
+    unsigned n = MIN(len, KB_BYTES - (unsigned)boot);
+    memcpy(buf, p.data + boot, n);
+    return n;
+}
 UDC_STATIC_BUF_DEFINE(tx, 64);
 static void sync_reports(void) {
     k_spinlock_key_t key = k_spin_lock(&report_lock);
@@ -180,16 +227,24 @@ static void sync_reports(void) {
 static void send_thread(void *a, void *b, void *c) {
     struct packet p;
     for (;;) {
-        k_sem_take(&report_ready, K_FOREVER);
+        unsigned idle = atomic_get(&kb_duration);
+        bool active = ctx && zmk_usb_is_hid_ready() && !usbd_is_suspended(ctx);
+        bool repeat = k_sem_take(&report_ready, active && idle ? K_MSEC(idle) : K_FOREVER) != 0;
         while (ctx && zmk_usb_is_hid_ready() && !usbd_is_suspended(ctx)) {
             k_spinlock_key_t key = k_spin_lock(&report_lock);
             bool more = reports_get(&outgoing, &p);
+            if (!more && repeat && atomic_get(&kb_duration)) {
+                p = current_keyboard();
+                more = true;
+            }
+            repeat = false;
             k_spin_unlock(&report_lock, key);
             if (!more) break;
             if (!p.len) continue; // This report ID has never been used.
-            memcpy(tx, p.data, p.len);
+            unsigned len = usb_packet(tx, p.data, p.len, atomic_get(&kb_boot));
+            if (!len) continue;
             uint32_t start = p.timed ? k_cycle_get_32() : 0;
-            int rc = hid_device_submit_report(DEVICE_DT_GET(DT_NODELABEL(hid_dev_0)), p.len, tx);
+            int rc = hid_device_submit_report(DEVICE_DT_GET(DT_NODELABEL(hid_dev_0)), len, tx);
             // kb_ops has no input_report_done callback: Zephyr waits on in_sem.
             if (!rc && p.timed) {
                 uint32_t end = k_cycle_get_32();
@@ -217,6 +272,8 @@ static int enqueue(const void *src, size_t len) {
         p.arrival = lat_start;
         p.timed = true;
     }
+    bool pressed = p.data[0] == KB_ID && p.len == KB_BYTES &&
+                   usb_new_key(outgoing.latest[id].data, p.data);
     reports_put(&outgoing, id, p);
     outgoing.latest[id].timed = false; // never count replayed reports
     // Reconciliation may replay button state, never motion or scroll.
@@ -225,6 +282,11 @@ static int enqueue(const void *src, size_t len) {
         memset(outgoing.latest[id].data + offset, 0, sizeof(p.data) - offset);
     }
     k_spin_unlock(&report_lock, key);
+    // One request per suspend, after at least 5 ms idle. A short wake tap
+    // isn't replayed into the lock screen; resume reconciles held keys only.
+    if (pressed && ctx && zmk_usb_is_hid_ready() && usbd_is_suspended(ctx) &&
+        atomic_cas(&wake_requested, 0, 1))
+        k_work_reschedule(&wake_work, K_MSEC(6));
     k_sem_give(&report_ready);
     return 0;
 }

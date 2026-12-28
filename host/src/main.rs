@@ -1,4 +1,5 @@
 mod touch;
+mod timer;
 use clap::Parser;
 use serde_json::{Value, json};
 use shuniu::{
@@ -174,7 +175,10 @@ const READS: &[&str] = &[
     "status",
     "policy",
     "performance",
+    "graphics",
     "latency-stats",
+    "pad-stats",
+    "pad-compare",
     "schema",
     "metadata",
     "watch",
@@ -182,7 +186,8 @@ const READS: &[&str] = &[
 ];
 fn schema() -> Value {
     let mut v = json!({"read":READS,"write":{"sleep":"Adaptive seconds 30..86400 or never","rotations":"comma-separated angles"},"local":["card ID TEXT [--ttl N]","notify TEXT","todos FILE","event AGENT STATE [SLOT]","claude-usage < status.json"],"other":["screenshot NEW.png","serve --device ID [--herdr --agents --usage --no-claude --no-codex --cards --now-playing --wait-device]","boot --device ID --confirm-boot"],"options":{"power":"--wait 1..120","rotate":"--save"}});
-    v["touch"] = json!({"read":"touch status", "backup":"touch backup --device ID", "persistent":"touch precision|filter-0..filter-8|factory --device ID --confirm-touch"});
+    v["timer"] = json!({"read":"timer status", "write":["timer start 15m (1..5999 seconds; s, m or h)", "pomodoro start", "timer pause|resume|skip|cancel|toggle"], "requires":"--device ID for writes"});
+    v["touch"] = json!({"read":"touch status", "diagnostics":"touch filters", "backup":"touch backup --device ID", "persistent":"touch precision|filter-0..filter-8|noise-0..noise-5|mini-0|mini-1|first-off|first-on|shape-off|shape-on|sito-off|sito-on|factory --device ID --confirm-touch"});
     for (key, _, choices) in p::WRITES {
         v["write"][key] = json!(choices)
     }
@@ -264,6 +269,9 @@ fn execute(a: Args) -> Result<Value> {
             return Err(invalid("Local commands target the companion"));
         }
         return local(&a);
+    }
+    if matches!(cmd, "timer" | "pomodoro") {
+        return timer::execute(&a);
     }
     let read = READS.contains(&cmd);
     let special = matches!(cmd, "boot" | "serve" | "screenshot");
@@ -363,7 +371,13 @@ fn execute(a: Args) -> Result<Value> {
             }
             return Err(Error(5, json!({"error":"Save not confirmed; check policy"})));
         }
+        "pad-compare" => return Ok(p::pad_compare(&b.open()?.pad_compare()?)),
+        "pad-stats" => return Ok(p::pad_stats(&b.query(b'd')?)),
         "latency-stats" => return Ok(p::latency_stats(&b.query(b'Z')?)),
+        "graphics" => {
+            let (base, pacing) = b.open()?.graphics()?;
+            return Ok(p::graphics(&base, pacing.as_ref()));
+        }
         "performance" => return Ok(p::perf(&b.query(b'F')?)),
         "metadata" => return Ok(p::metadata(&b.query(b'M')?)),
         "watch" => loop {

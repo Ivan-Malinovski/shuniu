@@ -6,12 +6,15 @@ static const uint16_t palette[16] = {THEME_PALETTE, 0x0000, 0xffff,
                                      0xad55,        0xc488, 0xfdfd,
                                      0xd42b,        0xf249, 0xfe29};
 // Only map semantic colors at output; native sprite shades stay unchanged.
+#if defined(CONFIG_SHUNIU_COLOUR) || defined(SHUNIU_SIMULATOR)
+#define SHUNIU_FACES
+#endif
+#include "themes/registry.inc"
+#ifdef SHUNIU_FACES
+#include "themes/assets.inc"
+#endif
 static uint16_t display_color(unsigned slot) {
-  static const uint16_t variants[2][8] = {
-    {0x08e4,0xe7bf,0x672f,0x6e9f,0x11a7,0xa658,0x5413,0xfb51},
-    {0x1905,0xff3f,0xb6df,0xfcf6,0x31aa,0xe5dc,0x9356,0xf34f},
-  };
-  return prefs.theme && slot < 8 ? variants[prefs.theme-1][slot] : palette[slot];
+  return slot < 8 ? current_theme()->colors[slot] : palette[slot];
 }
 static void mirror(int x, int y, int w, int h, uint16_t rgb) {
 
@@ -34,12 +37,12 @@ static void mirror(int x, int y, int w, int h, uint16_t rgb) {
   }
 }
 static int content_dx;
-// Logical-coordinate clip, enabled only while rolling the Home footer.
-static int footer_clip;
+// Optional logical viewport [top, bottom), before rotation. Zero disables it.
+static int clip_top, clip_bottom;
 static void box(int x, int y, int w, int h, uint16_t rgb) {
-  if (footer_clip) {
-    int bottom = MIN(y + h, footer_clip + 16);
-    y = MAX(y, footer_clip);
+  if (clip_bottom) {
+    int bottom = MIN(y + h, clip_bottom);
+    y = MAX(y, clip_top);
     h = bottom - y;
     if (h <= 0) return;
   }
@@ -61,6 +64,22 @@ static void box(int x, int y, int w, int h, uint16_t rgb) {
 static void text(int x, int y, const char *s, int scale, int color) {
   for (; *s; s++, x += 6 * scale) {
     unsigned ch = (unsigned char)*s;
+#ifdef SHUNIU_FACES
+    // Preserve the 12px advance, all hit targets and the built-in icon glyphs.
+    if (scale == 2 && custom_face() && ch >= 32 && ch < 96) {
+      const uint8_t *mask = face_letters + (ch - 32) * 12;
+      for (int j = 0; j < 12; j++) {
+        unsigned row = mask[j];
+        for (int i = 0; i < 8; i++) {
+          if (!(row & BIT(7-i))) continue;
+          int first = i;
+          while (i < 7 && (row & BIT(6-i))) i++;
+          box(x + 2 + first, y + j + 1, i - first + 1, 1, color);
+        }
+      }
+      continue;
+    }
+#endif
     if (ch >= ARRAY_SIZE(glyphs))
       continue;
     // One rectangle per horizontal run. At the viewport edge retain the

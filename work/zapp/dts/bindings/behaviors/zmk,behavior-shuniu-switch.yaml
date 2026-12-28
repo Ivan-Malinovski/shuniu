@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+description: Switch Shuniu output between USB and the connected Bluetooth host
+compatible: "zmk,behavior-shuniu-switch"
+include: zero_param.yaml

@@ -133,6 +133,27 @@ endif()
 zephyr_cc_option(-Wfatal-errors)
 set(RECEIVER "${CMAKE_CURRENT_SOURCE_DIR}/../../receiver")
 target_sources(app PRIVATE ${RECEIVER}/panel.c ${RECEIVER}/shuniu_usb.c)
+if(CONFIG_SHUNIU_COLOUR)
+  set(art_dir "${RECEIVER}/themes/art")
+  set_property(SOURCE ${RECEIVER}/panel.c APPEND PROPERTY COMPILE_DEFINITIONS
+    SHUNIU_ART="${art_dir}/")
+  # The compiler cannot see .incbin inputs in its generated dependency file.
+  set_property(SOURCE ${RECEIVER}/panel.c APPEND PROPERTY OBJECT_DEPENDS
+    "${art_dir}/dial.rgb565" "${art_dir}/reef.rgb565"
+    "${art_dir}/digits.mask" "${art_dir}/labels.mask" "${art_dir}/icons.mask")
+endif()
+if(CONFIG_SHUNIU_TWIN)
+  set(worker ${CMAKE_CURRENT_BINARY_DIR}/twin_worker)
+  add_custom_command(OUTPUT ${worker}.S
+    COMMAND ${CMAKE_C_COMPILER} -std=c11 -O2 -ffreestanding -fno-tree-loop-distribute-patterns
+            -fno-jump-tables -mabi=call0 -mtext-section-literals -fstack-usage -S
+            ${RECEIVER}/twin_worker.c -o ${worker}.s
+    COMMAND ${CMAKE_COMMAND} -DSRC=${worker}.s -DDST=${worker}.S -P ${RECEIVER}/twin_build.cmake
+    DEPENDS ${RECEIVER}/twin_worker.c ${RECEIVER}/twin.h ${RECEIVER}/orbit.h
+            ${RECEIVER}/twin_build.cmake VERBATIM)
+  set_source_files_properties(${worker}.S PROPERTIES COMPILE_OPTIONS "-mtext-section-literals")
+  target_sources(app PRIVATE ${RECEIVER}/twin_entry.S ${worker}.S)
+endif()
 target_include_directories(app PRIVATE ${RECEIVER} ${CMAKE_CURRENT_BINARY_DIR})
 configure_file("${RECEIVER}/../profiles/local.h" "${CMAKE_CURRENT_BINARY_DIR}/receiver_profile.h" COPYONLY)
 if(NOT SHUNIU_VID MATCHES "^[0-9a-f][0-9a-f][0-9a-f][0-9a-f]$" OR NOT SHUNIU_PID MATCHES "^[0-9a-f][0-9a-f][0-9a-f][0-9a-f]$" OR SHUNIU_VID STREQUAL "2fe3")

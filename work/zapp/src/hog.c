@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: MIT
  */
 
+#define SHUNIU_HOG
+#include "ble_pad.h"
 #include <zephyr/settings/settings.h>
 #include <zephyr/init.h>
 
@@ -24,6 +26,9 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #if IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
 #include <zmk/hid_indicators.h>
 #endif // IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
+
+BUILD_ASSERT(sizeof(zmk_hid_report_desc) <= BT_ATT_MAX_ATTRIBUTE_LEN);
+BUILD_ASSERT(ZMK_HID_REPORT_ID_MOUSE < BLE_PAD_INPUT);
 
 enum {
     HIDS_REMOTE_WAKE = BIT(0),
@@ -112,9 +117,25 @@ static ssize_t read_hids_report_map(struct bt_conn *conn, const struct bt_gatt_a
                              sizeof(zmk_hid_report_desc));
 }
 
+static struct hids_report pad_input_ref = {.id = BLE_PAD_INPUT, .type = HIDS_INPUT};
+static struct hids_report pad_max_ref = {.id = BLE_PAD_MAXIMUM, .type = HIDS_FEATURE};
+static ssize_t read_pad_idle(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+                             void *buf, uint16_t len, uint16_t offset) {
+    struct mt_report idle = {0};
+    mt_frame(&idle, NULL, 0, 0, 0);
+    struct ble_pad_body body = ble_pad_pack(&idle);
+    return bt_gatt_attr_read(conn, attr, buf, len, offset, &body, sizeof(body));
+}
+static ssize_t read_pad_max(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+                            void *buf, uint16_t len, uint16_t offset) {
+    static const uint8_t maximum = MT_SLOTS;
+    return bt_gatt_attr_read(conn, attr, buf, len, offset, &maximum, sizeof(maximum));
+}
+
 static ssize_t read_hids_input_report(struct bt_conn *conn, const struct bt_gatt_attr *attr,
                                       void *buf, uint16_t len, uint16_t offset) {
-    struct zmk_hid_keyboard_report_body *report_body = &zmk_hid_get_keyboard_report()->body;
+    static const struct zmk_hid_keyboard_report_body idle;
+    const struct zmk_hid_keyboard_report_body *report_body = &idle;
     return bt_gatt_attr_read(conn, attr, buf, len, offset, report_body,
                              sizeof(struct zmk_hid_keyboard_report_body));
 }
@@ -150,7 +171,8 @@ static ssize_t write_hids_leds_report(struct bt_conn *conn, const struct bt_gatt
 static ssize_t read_hids_consumer_input_report(struct bt_conn *conn,
                                                const struct bt_gatt_attr *attr, void *buf,
                                                uint16_t len, uint16_t offset) {
-    struct zmk_hid_consumer_report_body *report_body = &zmk_hid_get_consumer_report()->body;
+    static const struct zmk_hid_consumer_report_body idle;
+    const struct zmk_hid_consumer_report_body *report_body = &idle;
     return bt_gatt_attr_read(conn, attr, buf, len, offset, report_body,
                              sizeof(struct zmk_hid_consumer_report_body));
 }
@@ -159,7 +181,8 @@ static ssize_t read_hids_consumer_input_report(struct bt_conn *conn,
 
 static ssize_t read_hids_mouse_input_report(struct bt_conn *conn, const struct bt_gatt_attr *attr,
                                             void *buf, uint16_t len, uint16_t offset) {
-    struct zmk_hid_mouse_report_body *report_body = &zmk_hid_get_mouse_report()->body;
+    static const struct zmk_hid_mouse_report_body idle;
+    const struct zmk_hid_mouse_report_body *report_body = &idle;
     return bt_gatt_attr_read(conn, attr, buf, len, offset, report_body,
                              sizeof(struct zmk_hid_mouse_report_body));
 }
@@ -298,169 +321,108 @@ BT_GATT_SERVICE_DEFINE(
 #endif // IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
 
     BT_GATT_CHARACTERISTIC(BT_UUID_HIDS_CTRL_POINT, BT_GATT_CHRC_WRITE_WITHOUT_RESP,
-                           BT_GATT_PERM_WRITE, NULL, write_ctrl_point, &ctrl_point));
+                           BT_GATT_PERM_WRITE, NULL, write_ctrl_point, &ctrl_point),
+    // Append, preserving existing keyboard, media and mouse attribute numbers.
+    BT_GATT_CHARACTERISTIC(BT_UUID_HIDS_REPORT, BT_GATT_CHRC_READ | BT_GATT_CHRC_NOTIFY,
+                           BT_GATT_PERM_READ_ENCRYPT, read_pad_idle, NULL, NULL),
+    BT_GATT_CCC(input_ccc_changed, BT_GATT_PERM_READ_ENCRYPT | BT_GATT_PERM_WRITE_ENCRYPT),
+    BT_GATT_DESCRIPTOR(BT_UUID_HIDS_REPORT_REF, BT_GATT_PERM_READ_ENCRYPT, read_hids_report_ref,
+                       NULL, &pad_input_ref),
+    BT_GATT_CHARACTERISTIC(BT_UUID_HIDS_REPORT, BT_GATT_CHRC_READ, BT_GATT_PERM_READ_ENCRYPT,
+                           read_pad_max, NULL, NULL),
+    BT_GATT_DESCRIPTOR(BT_UUID_HIDS_REPORT_REF, BT_GATT_PERM_READ_ENCRYPT, read_hids_report_ref,
+                       NULL, &pad_max_ref));
 
 K_THREAD_STACK_DEFINE(hog_q_stack, CONFIG_ZMK_BLE_THREAD_STACK_SIZE);
 
 struct k_work_q hog_work_q;
 
-K_MSGQ_DEFINE(zmk_hog_keyboard_msgq, sizeof(struct zmk_hid_keyboard_report_body),
-              CONFIG_ZMK_BLE_KEYBOARD_REPORT_QUEUE_SIZE, 4);
-
-void send_keyboard_report_callback(struct k_work *work) {
-    struct zmk_hid_keyboard_report_body report;
-
-    while (k_msgq_get(&zmk_hog_keyboard_msgq, &report, K_NO_WAIT) == 0) {
-        struct bt_conn *conn = zmk_ble_active_profile_conn();
-        if (conn == NULL) {
-            return;
-        }
-
-        struct bt_gatt_notify_params notify_params = {
-            .attr = &hog_svc.attrs[5],
-            .data = &report,
-            .len = sizeof(report),
-        };
-
-        int err = bt_gatt_notify_cb(conn, &notify_params);
-        if (err == -EPERM) {
-            bt_conn_set_security(conn, BT_SECURITY_L2);
-        } else if (err) {
-            LOG_DBG("Error notifying %d", err);
-        }
-
-        bt_conn_unref(conn);
-    }
+// Input GET_REPORT is a neutral snapshot: never expose the shared USB report
+// to a standby host. Live reports travel only as targeted notifications.
+// Each queue entry pins its original connection, including the final key-up.
+static const unsigned keyboard_attr = 5, consumer_attr = 9, mouse_attr = 13;
+bool shuniu_hog_subscribed(struct bt_conn *conn, bool mouse) {
+    return bt_gatt_is_subscribed(conn, &hog_svc.attrs[mouse ? mouse_attr : keyboard_attr],
+                                 BT_GATT_CCC_NOTIFY);
 }
 
-K_WORK_DEFINE(hog_keyboard_work, send_keyboard_report_callback);
+// Final seven attributes: input declaration, value, CCC, reference, then
+// feature declaration, value and reference. Optional mouse features precede them.
+static unsigned pad_attr(void) { return hog_svc.attr_count - 7; }
+bool shuniu_hog_pad_subscribed(struct bt_conn *conn) {
+    return bt_gatt_is_subscribed(conn, &hog_svc.attrs[pad_attr()], BT_GATT_CCC_NOTIFY);
+}
 
+struct hog_packet {
+    struct bt_conn *peer;
+    uint8_t attr, len;
+    bool pad_sample;
+    union {
+        struct zmk_hid_keyboard_report_body keyboard;
+        struct zmk_hid_consumer_report_body consumer;
+        struct zmk_hid_mouse_report_body mouse;
+        struct ble_pad_body pad;
+    } body;
+};
+K_MSGQ_DEFINE(hog_packets, sizeof(struct hog_packet), CONFIG_ZMK_BLE_KEYBOARD_REPORT_QUEUE_SIZE +
+              CONFIG_ZMK_BLE_CONSUMER_REPORT_QUEUE_SIZE + CONFIG_ZMK_BLE_MOUSE_REPORT_QUEUE_SIZE, 4);
+// Only one touch sample may wait behind the keyboard. Leave later samples
+// in the panel's edge-preserving queue, not the keyboard FIFO.
+static atomic_t pad_busy, pad_resync;
+bool shuniu_hog_pad_resync(void) { return atomic_clear(&pad_resync) != 0; }
+static void send_packets(struct k_work *work) {
+    struct hog_packet p;
+    while (!k_msgq_get(&hog_packets, &p, K_NO_WAIT)) {
+        const struct bt_gatt_attr *attr = &hog_svc.attrs[p.attr];
+        if (bt_conn_get_security(p.peer) >= BT_SECURITY_L4 &&
+            bt_gatt_is_subscribed(p.peer, attr, BT_GATT_CCC_NOTIFY)) {
+            int err = bt_gatt_notify(p.peer, attr, &p.body, p.len);
+            if (err && p.pad_sample) atomic_set(&pad_resync, 1);
+            if (err) LOG_DBG("HID notification failed: %d", err);
+        }
+        if (p.pad_sample) atomic_clear(&pad_busy);
+        bt_conn_unref(p.peer);
+    }
+}
+static K_WORK_DEFINE(hog_work, send_packets);
+static int enqueue(unsigned attr, const void *body, size_t len, bool sample) {
+    extern struct bt_conn *shuniu_hog_peer(void);
+    struct bt_conn *conn = shuniu_hog_peer();
+    if (!conn) return -ENOTCONN;
+    struct hog_packet p = {.peer = conn, .attr = attr, .len = len, .pad_sample = sample};
+    memcpy(&p.body, body, len);
+    int rc = k_msgq_put(&hog_packets, &p, sample ? K_NO_WAIT : K_MSEC(100));
+    if (rc) bt_conn_unref(conn);
+    else k_work_submit_to_queue(&hog_work_q, &hog_work);
+    return rc;
+}
+static int queue_report(unsigned attr, const void *body, size_t len) {
+    return enqueue(attr, body, len, false);
+}
+void shuniu_hog_pad_release(void) {
+    // Queue after any in-flight sample, before switching away from this peer.
+    // Don't wait for the panel to poll again: it may already be on USB then.
+    struct mt_report lift = {0};
+    mt_frame(&lift, NULL, 0, 0, 0);
+    struct ble_pad_body body = ble_pad_pack(&lift);
+    queue_report(pad_attr(), &body, sizeof(body));
+}
+int shuniu_hog_pad_submit(const struct mt_report *report) {
+    if (!atomic_cas(&pad_busy, 0, 1)) return -EAGAIN;
+    struct ble_pad_body body = ble_pad_pack(report);
+    int rc = enqueue(pad_attr(), &body, sizeof(body), true);
+    if (rc) atomic_clear(&pad_busy);
+    return rc;
+}
 int zmk_hog_send_keyboard_report(struct zmk_hid_keyboard_report_body *report) {
-    int err = k_msgq_put(&zmk_hog_keyboard_msgq, report, K_MSEC(100));
-    if (err) {
-        switch (err) {
-        case -EAGAIN: {
-            LOG_WRN("Keyboard message queue full, popping first message and queueing again");
-            struct zmk_hid_keyboard_report_body discarded_report;
-            k_msgq_get(&zmk_hog_keyboard_msgq, &discarded_report, K_NO_WAIT);
-            return zmk_hog_send_keyboard_report(report);
-        }
-        default:
-            LOG_WRN("Failed to queue keyboard report to send (%d)", err);
-            return err;
-        }
-    }
-
-    k_work_submit_to_queue(&hog_work_q, &hog_keyboard_work);
-
-    return 0;
-};
-
-K_MSGQ_DEFINE(zmk_hog_consumer_msgq, sizeof(struct zmk_hid_consumer_report_body),
-              CONFIG_ZMK_BLE_CONSUMER_REPORT_QUEUE_SIZE, 4);
-
-void send_consumer_report_callback(struct k_work *work) {
-    struct zmk_hid_consumer_report_body report;
-
-    while (k_msgq_get(&zmk_hog_consumer_msgq, &report, K_NO_WAIT) == 0) {
-        struct bt_conn *conn = zmk_ble_active_profile_conn();
-        if (conn == NULL) {
-            return;
-        }
-
-        struct bt_gatt_notify_params notify_params = {
-            .attr = &hog_svc.attrs[9],
-            .data = &report,
-            .len = sizeof(report),
-        };
-
-        int err = bt_gatt_notify_cb(conn, &notify_params);
-        if (err == -EPERM) {
-            bt_conn_set_security(conn, BT_SECURITY_L2);
-        } else if (err) {
-            LOG_DBG("Error notifying %d", err);
-        }
-
-        bt_conn_unref(conn);
-    }
-};
-
-K_WORK_DEFINE(hog_consumer_work, send_consumer_report_callback);
-
+    return queue_report(keyboard_attr, report, sizeof(*report));
+}
 int zmk_hog_send_consumer_report(struct zmk_hid_consumer_report_body *report) {
-    int err = k_msgq_put(&zmk_hog_consumer_msgq, report, K_MSEC(100));
-    if (err) {
-        switch (err) {
-        case -EAGAIN: {
-            LOG_WRN("Consumer message queue full, popping first message and queueing again");
-            struct zmk_hid_consumer_report_body discarded_report;
-            k_msgq_get(&zmk_hog_consumer_msgq, &discarded_report, K_NO_WAIT);
-            return zmk_hog_send_consumer_report(report);
-        }
-        default:
-            LOG_WRN("Failed to queue consumer report to send (%d)", err);
-            return err;
-        }
-    }
-
-    k_work_submit_to_queue(&hog_work_q, &hog_consumer_work);
-
-    return 0;
-};
-
-#if IS_ENABLED(CONFIG_ZMK_POINTING)
-
-K_MSGQ_DEFINE(zmk_hog_mouse_msgq, sizeof(struct zmk_hid_mouse_report_body),
-              CONFIG_ZMK_BLE_MOUSE_REPORT_QUEUE_SIZE, 4);
-
-void send_mouse_report_callback(struct k_work *work) {
-    struct zmk_hid_mouse_report_body report;
-    while (k_msgq_get(&zmk_hog_mouse_msgq, &report, K_NO_WAIT) == 0) {
-        struct bt_conn *conn = zmk_ble_active_profile_conn();
-        if (conn == NULL) {
-            return;
-        }
-
-        struct bt_gatt_notify_params notify_params = {
-            .attr = &hog_svc.attrs[13],
-            .data = &report,
-            .len = sizeof(report),
-        };
-
-        int err = bt_gatt_notify_cb(conn, &notify_params);
-        if (err == -EPERM) {
-            bt_conn_set_security(conn, BT_SECURITY_L2);
-        } else if (err) {
-            LOG_DBG("Error notifying %d", err);
-        }
-
-        bt_conn_unref(conn);
-    }
-};
-
-K_WORK_DEFINE(hog_mouse_work, send_mouse_report_callback);
-
+    return queue_report(consumer_attr, report, sizeof(*report));
+}
 int zmk_hog_send_mouse_report(struct zmk_hid_mouse_report_body *report) {
-    int err = k_msgq_put(&zmk_hog_mouse_msgq, report, K_MSEC(100));
-    if (err) {
-        switch (err) {
-        case -EAGAIN: {
-            LOG_WRN("Consumer message queue full, popping first message and queueing again");
-            struct zmk_hid_mouse_report_body discarded_report;
-            k_msgq_get(&zmk_hog_mouse_msgq, &discarded_report, K_NO_WAIT);
-            return zmk_hog_send_mouse_report(report);
-        }
-        default:
-            LOG_WRN("Failed to queue mouse report to send (%d)", err);
-            return err;
-        }
-    }
-
-    k_work_submit_to_queue(&hog_work_q, &hog_mouse_work);
-
-    return 0;
-};
-#endif // IS_ENABLED(CONFIG_ZMK_POINTING)
+    return queue_report(mouse_attr, report, sizeof(*report));
+}
 
 static int zmk_hog_init(void) {
     static const struct k_work_queue_config queue_config = {.name = "HID Over GATT Send Work"};

@@ -216,7 +216,7 @@ fn run(
         // Always advertise the host selection, not the intersection: a saved
         // receiver choice must never enable a provider the host disabled.
         telemetry::select_providers(&mut packet, cfg.options.providers(), mask);
-        let mut packets = vec![packet, telemetry::clock()];
+        let mut packets = Vec::new();
         if opts.cards {
             #[cfg(target_os = "linux")]
             let c = if opts.now_playing {
@@ -243,30 +243,29 @@ fn run(
         let online = b
             .open()
             .and_then(|mut device| {
-                for (index, packet) in packets.iter().enumerate() {
-                    device.send(packet)?;
-                    if index == 0 {
-                        let control = device.usage_control();
-                        // Older receivers have no selection reply in activity-only mode.
-                        let selected = control
-                            .map(|(_, _, m)| m)
-                            .or(allowed)
-                            .unwrap_or(telemetry::ALL);
-                        if allowed != Some(selected) {
-                            allowed = Some(selected);
-                            epoch += 1;
-                            latest = None;
-                            events = Events::default();
-                            usage.restrict(cfg.options.providers() & selected);
-                        }
-                        if let Some((mode, tap, enabled)) = control {
-                            if opts.usage
-                                && cfg.options.providers() & enabled & telemetry::CODEX != 0
-                            {
-                                usage.control(mode, tap);
-                            }
-                        }
+                let control = device.dashboard(&packet, &telemetry::clock())?;
+                // Older receivers have no selection reply in activity-only mode.
+                let selected = control
+                    .map(|(_, _, m, _)| m)
+                    .or(allowed)
+                    .unwrap_or(telemetry::ALL);
+                if allowed != Some(selected) {
+                    allowed = Some(selected);
+                    epoch += 1;
+                    latest = None;
+                    events = Events::default();
+                    usage.restrict(cfg.options.providers() & selected);
+                }
+                if let Some((mode, tap, enabled, finished)) = control {
+                    if finished {
+                        let _ = thread::Builder::new().spawn(countdown_notice);
                     }
+                    if opts.usage && cfg.options.providers() & enabled & telemetry::CODEX != 0 {
+                        usage.control(mode, tap);
+                    }
+                }
+                for card in &packets {
+                    device.send(card)?;
                 }
                 Ok(())
             })
@@ -287,4 +286,39 @@ fn run(
             break;
         }
     }
+}
+
+// Best effort; never wait for the notification service on the USB thread.
+fn countdown_notice() {
+    #[cfg(target_os = "linux")]
+    {
+        use zbus::{blocking::Connection, zvariant::Value};
+        let Ok(bus) = Connection::session() else {
+            return;
+        };
+        let hints = std::collections::HashMap::<&str, Value>::new();
+        let _ = bus.call_method(
+            Some("org.freedesktop.Notifications"),
+            "/org/freedesktop/Notifications",
+            Some("org.freedesktop.Notifications"),
+            "Notify",
+            &(
+                "Shuniu",
+                0u32,
+                "alarm-clock",
+                "Shuniu",
+                "Timer finished",
+                Vec::<&str>::new(),
+                hints,
+                -1i32,
+            ),
+        );
+    }
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("/usr/bin/osascript")
+        .args([
+            "-e",
+            r#"display notification "Timer finished" with title "Shuniu""#,
+        ])
+        .output();
 }

@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+description: Start, pause or resume the receiver timer
+compatible: "zmk,behavior-shuniu-timer"
+include: zero_param.yaml

@@ -15,6 +15,8 @@ Shuniu turns a 4.3-inch ESP32-S3 touchscreen into the Bluetooth central for a sp
   <img src="docs/previews/typing.png" width="48%" alt="Typing speed and Shunya on a split keyboard">
 </p>
 
+**New colour experiment: [3D Shunya](docs/ORBIT.md)** · [Interactive offline HTML](docs/shunya.html) · [Watch the simulator spin](docs/previews/shunya.gif). In a colour build, hold the Typing cat for 750 ms and release to switch between 2D and 3D.
+
 *Simulator captures using the firmware renderer. [See the cat in motion](docs/previews/typing-cat.gif). Each half of the split keyboard moves its own paw. Tap the cat to switch between cream and silver.*
 
 **v0.1.0 · Linux · source only.** Tested on one Linux desk setup with a private test USB identity. [Read the release notes](docs/RELEASE-NOTES.md) before building. No universal firmware image, assigned product ID or automatic pairing wizard.
@@ -38,8 +40,10 @@ A normal central-left ZMK-split keyboard is **not** ready to pair as-is, althoug
 | Have a coding assistant guide installation | [Assistant runbook](AGENTS.md) |
 | Build on GitHub without the ESP32 SDK | [GitHub Actions](docs/ACTIONS.md) |
 | Try a build without touching hardware | [Build-only trial](docs/SETUP.md#build-without-hardware) |
+| Test the latest Guition firmware and compare graphics performance | [Desk checklist](docs/GUITION-TEST.md) · [Build options](docs/PERFORMANCE.md) |
 | Run the Linux tray or headless service | [Native Rust host](host/README.md) |
 | Enable the clock, system stats and agent updates at login | [Linux companion](docs/COMPANION.md#native-linux-login-service) |
+| Switch keyboard and touchpad output between USB and a Bluetooth host | [Connections (experimental)](docs/CONNECTIONS.md) |
 | Diagnose a missing half, blank clock or touchpad issue | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | Port a layout or contribute code | [Architecture](docs/ARCHITECTURE.md) |
 
@@ -55,9 +59,11 @@ Linux x86-64, a Lily58 peripheral pair and the board above. No other receiver mo
 
 - Swipe between Home, Agents, Layers, Typing, System and Touchpad. Tap the cog to adjust brightness, sleep, theme, rotation choices, animations and page visibility.
 - Three-finger tap to jump to the touchpad. Tap **EXIT** to return. The host handles multitouch gestures. Tap the speed indicator to change gain.
-- Swipe up for playback, mute and volume controls; swipe down to hide them. Hold USB to cycle through enabled rotations. On Typing, each paw taps the matching keyboard half.
+- Swipe up for playback, mute and volume controls; swipe down to hide them. On Typing, each paw taps the matching keyboard half.
+- Tap **USB / BT** or press **Nav + Mute** (default Lily58) to switch keyboard and touchpad together. Hold the badge for [Connections and local names](docs/CONNECTIONS.md#quick-switch-and-local-names), or double-tap for brightness. Rotation is under **Settings → Display → Rotation**.
 - The Linux companion can show [Now Playing](docs/PLUGINS.md#now-playing-linux) from a local player or browser. It is off by default.
-- The Hearth theme dims to a clock and battery view when idle. [Customize the display](receiver/THEMING.md).
+- Tap the Home clock for a [countdown or Pomodoro](docs/CLI.md#timer-and-pomodoro). Hold the clock to start the last timer, pause or resume. No companion required.
+- Hearth is the default. In colour builds, tap **Settings → Display → Theme** to cycle through the original palettes, Blue Lagoon+, NOIR Dark and NOIR Light. **Anti-alias** defaults to **Auto**: crisp edges for Hearth, Fjord and Plum; smoothing for Blue Lagoon+ and both NOIR themes. Choose **Off** or **On** to override it across themes. [Compare the designs](docs/GALLERY.md#colour-themes) or [make a theme](receiver/THEMING.md).
 
 ## Try it without hardware
 

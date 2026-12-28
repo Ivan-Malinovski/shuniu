@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shunya in orbit · Shuniu</title>
+<style>
+:root{color-scheme:dark;--paper:#fff1d8;--dim:#b3b3cf;--mint:#75f2cd;--orange:#ffab70;--rule:#343650;--mono:ui-monospace,'Liberation Mono',monospace}
+*{box-sizing:border-box}body{margin:0;color:var(--paper);font:16px/1.5 system-ui,sans-serif;background:#101122}main,header,footer{max-width:1180px;width:92%;margin:auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header,footer{padding:21px 0;color:var(--dim);font:13px var(--mono)}header{border-bottom:1px solid var(--rule)}a{color:inherit;text-underline-offset:5px}a:hover{color:var(--mint)}b{color:var(--paper)}.brand{letter-spacing:.18em;color:var(--paper);font-weight:bold}.brand:before{content:'✦';color:var(--mint);margin-right:10px}section{border-bottom:1px solid var(--rule);padding:50px 0}#hero{display:grid;grid-template-columns: .87fr 1.13fr;align-items:center;gap:3vw;padding:36px 0}.kicker,dt,label,summary{font:600 12px/1.6 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mint)}h1,h2,p{margin:0}h1{font-size:clamp(58px,7vw,98px);letter-spacing:-.075em;line-height:.96;margin:18px 0 24px}em{color:var(--orange);font:italic 1.05em/.97 Georgia,serif;letter-spacing:-.045em}h2{font-size:clamp(28px,4vw,48px);line-height:1.04;letter-spacing:-.05em;margin:10px 0 18px}p{color:var(--dim);max-width:48ch}nav{display:flex;gap:8px;flex-wrap:wrap;margin:23px 0 15px}button,select,input{font:600 14px system-ui;color:var(--paper);background:#212338;border:1px solid #494b65;border-radius:9px;padding:11px 15px;cursor:pointer}button:hover,select:hover{border-color:var(--mint)}:focus-visible{outline:2px solid var(--orange);outline-offset:3px}button[aria-pressed=true],.primary{background:var(--mint);color:#112b31;border-color:transparent}.keys{display:flex;gap:8px}.keys button{min-width:100px;border-bottom-width:4px;touch-action:manipulation}.keys button:active,.keys .hit{transform:translateY(2px);border-color:var(--orange);color:var(--orange)}small{font:12px/1.6 var(--mono);color:var(--dim)}.space{position:relative;background:radial-gradient(ellipse at 50% 56%,#393461,#1d203f 55%,#15172d 83%);border:1px solid var(--rule);border-radius:26px;overflow:hidden;text-align:center;padding:8px 0}.space:before{content:'';position:absolute;inset:0;background-image:radial-gradient(#9898ba 1px,transparent 1px),radial-gradient(#7a72aa 1px,transparent 1px);background-size:91px 83px,131px 97px;background-position:11px 44px,50px 7px;opacity:.42}.space:after{content:'';position:absolute;inset:55% 6% 14%;border:1px solid #75f2cd52;transform:rotate(-12deg);border-radius:100%;pointer-events:none}canvas{width:93%;max-width:540px;aspect-ratio:1;display:block;margin:auto;position:relative;cursor:grab;z-index:1;touch-action:none;image-rendering:pixelated}canvas:active{cursor:grabbing}.space .row{padding:8px 18px;font:12px var(--mono);color:var(--dim);position:relative;z-index:2}.space select{font:12px var(--mono);padding:8px}.space output{color:var(--mint)}dl{display:grid;grid-template-columns:repeat(4,1fr);margin:0;gap:20px;padding:24px 0;border-bottom:1px solid var(--rule)}dd{margin:4px 0 0;font:clamp(19px,2.4vw,32px) var(--mono);letter-spacing:-.05em}.split{display:grid;grid-template-columns:1fr 1fr;gap:6%}.lab{display:grid;gap:10px;align-content:center}input[type=range],meter{width:100%;accent-color:var(--mint);padding:0}meter{height:17px}strong{color:var(--orange);font:22px var(--mono)}.lab .row span{color:var(--dim)}details{padding:20px 0;border-bottom:1px solid var(--rule)}summary{cursor:pointer}details p{max-width:78ch;margin-top:12px}textarea{margin-top:16px;width:100%;padding:12px;border:1px solid var(--rule);border-radius:6px;resize:vertical;font:14px/1.5 var(--mono);background:#16172c;color:var(--paper)}
+@media(max-width:770px){#hero,.split{display:flex;flex-direction:column;align-items:stretch;gap:24px}#hero{padding:20px 0}.space{order:-1}canvas{width:min(88%,44vh)}h1{font-size:clamp(38px,10vw,62px);margin:8px 0 12px}h1 br{display:none}header,footer{font-size:11px;padding:15px 0}dl{grid-template-columns:repeat(2,1fr)}section{padding:30px 0}button{padding:10px 12px}nav{margin:16px 0}.space .row{padding:5px 12px}.space:after{inset:54% 3% 18%}}
+.display{position:relative;max-width:480px;aspect-ratio:480/272;background:#181c29 center/100% no-repeat url(data:image/png;base64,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);image-rendering:pixelated;box-shadow:0 0 0 5px #090a11;overflow:hidden;border-radius:4px;margin:12px 6px}
+#panel{position:absolute;top:16.544118%;left:55.416667%;width:40%;pointer-events:none;cursor:default}
+#lab code,details code{overflow-wrap:anywhere;color:var(--mint)}
+#measure .split{gap:20px;margin-block:18px}#measure label{min-width:0}
+#measure textarea{display:block;margin:6px 0 12px;line-height:1.55}
+#measure small{display:block}#measure .warn{color:var(--orange)}
+#comparison{width:100%;margin:16px 0;border-collapse:collapse;font:clamp(11px,2.6vw,15px)/1.5 var(--mono);table-layout:fixed}
+#comparison th,#comparison td{text-align:right;padding:8px 2px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
+#comparison th:first-child{text-align:left;width:39%;font-weight:400}#comparison thead{color:var(--mint)}
+</style></head>
+<body><header><span class="brand">SHUNIU / 03</span><a href="#lab">Hardware notebook ↓</a></header>
+<main><section id="hero"><div><div class="kicker">Typing companion &nbsp; / &nbsp; 3D edition</div>
+<h1>Shunya<br> <em>in orbit.</em></h1><p>Drag to turn her around. Tap the split keys or type on your keyboard to make her paws follow yours.</p>
+<nav aria-label="Model"><button id="spin">Spin</button><button id="coat" aria-pressed="false">Silver</button><button id="mesh" aria-pressed="false">Wireframe</button><button id="tiles" aria-pressed="false">LCD updates</button><button id="reset">Reset</button></nav>
+<div class="keys"><button id="left">F · Left</button><button id="right">J · Right</button></div><p style="margin-top:12px"><small>Offline preview · no typing is saved or sent.</small></p></div>
+<div class="space"><div class="row"><span id="angle">YAW −18°</span><select id="size" aria-label="Render resolution"><option value="512">512 px · Studio</option><option value="192">192 px · Guition</option><option value="160">160 px · Portrait tray</option><option value="120">120 px · Tray</option></select></div>
+<canvas width="512" height="512" tabindex="0" aria-label="Shunya at her keyboard. Drag or use arrow keys to rotate.">Shunya at her keyboard</canvas>
+<div class="row"><span id="help">↔ Drag or use arrow keys</span><output id="count"></output></div></div></section>
+<dl><div><dt>Renderer</dt><dd>RGB565</dd></div><div><dt>Depth on board</dt><dd>72 KiB</dd></div><div><dt>Browser draw</dt><dd id="cost">—</dd></div><div><dt>Span pixels</dt><dd id="work">—</dd></div></dl>
+<section class="split" id="lab"><div><div class="kicker">01 / Display budget</div><h2>How much has to move?</h2><p>The LCD is 480 × 272. A 192 px square covers 28.2% of it. In a simulated landscape spin, just 20,654 pixels changed in tile-sized blocks per update on average. That’s 15.8% of the panel. Try different target rates on the 40 MHz quad bus. These are estimates, not measured FPS.</p></div>
+<div class="lab"><label for="rate" class="row">Target rate <strong id="fps"></strong></label><input id="rate" type="range" min="1" max="100" value="30"><div class="row"><span>Full screen</span><output id="whole"></output></div><meter aria-label="Full screen throughput" id="fullbar" max="20"></meter><div class="row"><span>Shunya · 192²</span><output id="pet"></output></div><meter id="petbar" aria-label="192 square throughput" max="20"></meter>
+<div class="row"><span>Changed tiles · spin mean</span><output id="partial"></output></div><meter id="partialbar" aria-label="Mean spin throughput" max="20"></meter><small>20 MB/s ideal. Real transfers pay command, tile and scheduling costs. Unchanged tiles can be skipped.</small></div></section>
+<section class="split"><div><div class="kicker">02 / On the receiver</div><h2>One core, two paws.</h2><p>In a colour build, hold Shunya on Typing for 750 ms to switch between pixel art and 3D. A short tap changes her coat. The choice lasts until reboot. The view below uses her current pose on a simulated 480 × 272 screen. WPM and battery readings are fixtures.</p>
+<div class="display" role="img" aria-label="Typing at 58 WPM with Shunya at receiver scale"><canvas width="192" height="192" id="panel"></canvas></div></div><div class="lab"><label for="heap">External heap · 2 MiB</label><meter id="heap" max="2097152" value="1314048"></meter><small>1,248,768 B colour surfaces and depth + 65,280 B cabin cache. Nominal space, not measured free heap.</small><label>Internal SRAM · AMP comparison</label><p>The standard secondary core reservation is 128 KiB. Only about 33 KiB remains in the combined trial. Stock AMP also needs a different boot layout.</p></div></section>
+<details><summary>03 / What am I seeing?</summary><p>This is the same integer triangle renderer as the firmware, compiled to WebAssembly. It turns a real depth-tested model, not an image sequence. Studio resolution and wireframe are browser inspection tools. LCD updates switches to the 192 px landscape model. Mint rectangles show 16 × 8 tiles that differ from the previous browser frame; clipped tiles still count in full. Only changes inside the model are simulated. The calculator uses a separate 102-update firmware simulation with 40 ms steps. Span pixels include overdraw. Browser draw includes conversion to RGBA and is not a prediction of S3 speed.</p></details>
+<details id="measure"><summary>04 / Compare two receiver runs</summary>
+<p>Turn on Animation, close the tray, hold Shunya and leave Typing open for five seconds. Run <code>shuniu graphics --device ID</code>. For keyboard timing, type at least 128 ordinary presses per test on USB, then run <code>shuniu latency-stats --device ID</code>.</p>
+<p>Paste either result, or both on separate lines, per run. Match the view, power profile and input workload. The latency window rolls over; it isn’t reset by a spin. Spin FPS, longest gap and spin means cover the opening turn. Last draw and scan are the latest batch; peak is since boot. A dash means no sample.</p>
+<div class="split">
+<label>Run A · reference<textarea id="runa" rows="3" maxlength="8192" spellcheck="false" autocomplete="off" placeholder="Paste CLI JSON" aria-describedby="noticea"></textarea><small id="noticea" role="status"></small></label>
+<label>Run B · comparison<textarea id="runb" rows="3" maxlength="8192" spellcheck="false" autocomplete="off" placeholder="Paste CLI JSON" aria-describedby="noticeb"></textarea><small id="noticeb" role="status"></small></label></div>
+<table id="comparison" aria-label="Receiver measurements" hidden><thead><tr><th>Metric</th><th>A</th><th>B</th><th>B − A</th></tr></thead><tbody id="results"></tbody></table>
+<button id="clear">Clear reports</button>
+<p>Nothing is uploaded. Saving includes the table, run notices and your own notes, not the raw JSON.</p><textarea id="notes" rows="6" aria-label="Private test notes" placeholder="Build / flags:&#10;Scalar / vector:&#10;Left / right presses:&#10;Motion trace:&#10;Recovery checked:"></textarea><button id="save">Save notes locally</button></details>
+<details><summary>05 / Could a second core take over?</summary><p>The receiver runs this on a single core. In a separate two-thread desktop test a worker accepted a pose through a 24-byte mailbox. All 1,792 current frames matched the reference, and 256 obsolete ones were discarded. The worker compiled to a 4,385-byte S3 object, excluding its runtime, stack and 144 KiB of pixel and depth buffers. That is not a bootable second core.</p></details>
+<details><summary>06 / Could Settings scroll faster?</summary><p>In 622 simulated frames the normal tile writer moved 27,453,952 pixels. Keeping the top 48 rows fixed and rotating the lower 224 rows in display memory would require 1,576,064 pixels for the same frames, including scrollbar updates. That’s 94.3% less traffic, not a measured speedup. Hardware scrolling remains off until the scan direction and timing can be verified.</p></details>
+</main><footer><span>SHUNIU · JC4827W543 IPS</span><a href="#hero">Back to Shunya ↑</a></footer>
+<script>
+'use strict';
+const module64 = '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';
+const el=id=>document.getElementById(id), canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+function budget(){const f=Number(el('rate').value);el('fps').textContent=f+' FPS';for(const [id,bar,n] of [['whole','fullbar',480*272],['pet','petbar',192*192],['partial','partialbar',20654]]){const mb=n*2*f/1e6;el(id).textContent=mb.toFixed(2)+' MB/s · '+(mb*5).toFixed(1)+'%';el(bar).value=mb;}}
+el('rate').oninput=budget;budget();el('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([notes()],{type:'text/plain'}));a.download='shuniu-test.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+// Each CLI result is a separate line. Whitelist numeric fields; do not retain
+// the original JSON in the table or in the optional text download.
+const metrics=[['Spin · FPS',1],['Last draw · ms',2],['Scan + send · ms',2],['Peak combined · ms',2],
+               ['Copy pairs',0],['Scalar · µs',2],['Vector · µs',2],
+               ['RX samples',0],['RX p95 · ms',1],['RX p99 · ms',1],
+               ['USB samples',0],['USB p95 · ms',1],['USB p99 · ms',1],
+               ['Spin longest gap · ms',0],['Spin mean draw · ms',2],['Spin mean scan + send · ms',2]];
+function parseRun(text){
+ const values=[],warnings=[];
+ const check=ok=>{if(!ok)throw Error('Expected one graphics and/or one latency-stats report (CLI v1), one per line.')};
+ const number=n=>{check(Number.isFinite(n)&&n>=0&&n<=0xffffffff);return n};
+ const count=n=>{check(Number.isInteger(n));return number(n)};
+ if(!text.trim())return {values,message:'No capture yet.'};
+ try{
+  const lines=text.trim().split(/\n+/);check(lines.length<=2);
+  for(const line of lines){
+   const r=JSON.parse(line);check(r?.v===1&&r.ok===true);
+   if(r.unit==='ms'){
+    check(values[7]===undefined&&r.window===128);
+    for(const [i,key] of [[7,'receiver'],[10,'usb']]){
+     const m=r[key],n=count(m?.samples);check(n<=128);values[i]=n;
+     if(n){values[i+1]=number(m.p95);values[i+2]=number(m.p99)}
+     if(n<128)warnings.push(`${key==='usb'?'USB':'RX'}: ${n}/128 samples.`);
+    }
+   }else{
+    check(values[4]===undefined&&typeof r.colour_build==='boolean'&&typeof r.vector_build==='boolean');
+    const c=r.copy_256_bytes;
+    if(count(c?.mismatches))return {values:[],message:'Stop testing this build: vector data mismatch.',error:true};
+    const n=count(c.pairs);check(n<=64);values[4]=n;
+    if(n){values[5]=number(c.scalar_mean_us);values[6]=number(c.vector_mean_us)}
+    if(!r.colour_build||!count(r.frames)){warnings.push('No Orbit frames. Check colour mode.');continue}
+    check([120,160,192].includes(r.side));
+    warnings.push(`${r.side} px · ${r.vector_build?'vector trial':'scalar'}.`);
+    if(count(r.spin?.frames)>1&&count(r.spin.elapsed_ms)){
+     values[0]=number(r.spin.fps);
+     if(r.spin.max_gap_ms!=null){
+      values[13]=count(r.spin.max_gap_ms);
+      values[14]=number(r.spin.mean_draw_us)/1000;
+      values[15]=number(r.spin.mean_scan_send_us)/1000;
+     }
+    }
+    else warnings.push('No timed spin.');
+    values[1]=number(r.draw_us)/1000;values[2]=number(r.scan_send_us)/1000;values[3]=number(r.peak_draw_scan_us)/1000;
+   }
+  }
+  return {values,message:warnings.join(' ')||'Input window full.'};
+ }catch{return {values:[],message:'Use successful CLI v1 JSON, one graphics and/or one latency-stats line.',error:true}}
+}
+function compare(){
+ const runs=['a','b'].map(id=>{
+  const run=parseRun(el('run'+id).value),notice=el('notice'+id);
+  notice.textContent=run.message;notice.classList.toggle('warn',!!run.error);return run;
+ });
+ const table=el('results');table.replaceChildren();
+ metrics.forEach(([label,digits],i)=>{
+  const [a,b]=runs.map(r=>r.values[i]);if(a===undefined&&b===undefined)return;
+  const tr=table.insertRow(),th=document.createElement('th');th.scope='row';th.textContent=label;tr.append(th);
+  for(const value of [a,b,a!==undefined&&b!==undefined?b-a:undefined])tr.insertCell().textContent=value===undefined?'—':value.toFixed(digits);
+ });
+ el('comparison').hidden=!table.rows.length;
+}
+for(const id of ['runa','runb'])el(id).oninput=compare;
+el('clear').onclick=()=>{el('runa').value=el('runb').value='';compare()};compare();
+function notes(){
+ const rows=Array.from(el('comparison').rows,r=>Array.from(r.cells,c=>c.textContent).join('\t'));
+ return [el('notes').value,...(el('comparison').hidden?[]:rows),'A: '+el('noticea').textContent,'B: '+el('noticeb').textContent].join('\n');
+}
+async function start(){
+ const {instance:{exports:wasm}}=await WebAssembly.instantiate(Uint8Array.from(atob(module64),c=>c.charCodeAt(0)));
+ const panel=el('panel').getContext('2d');
+ const motion=matchMedia('(prefers-reduced-motion: reduce)');
+ let reduced=motion.matches;
+ let yaw=-52,pitch=46,spin=false,flags=0,drag=null,previous=0,dirty=true,frame=0,sum=0,cycle=0;
+ // Landscape logical origin is (266,45). Compare the unpainted RGBA
+ // buffer before compositing: the overlay never dirties the next frame.
+ let tiles=false, prior=null, oldSize='512';
+ function showTiles(on){
+   if(on===tiles)return;
+   if(on)oldSize=el('size').value;
+   el('size').value=on?'192':oldSize;el('size').disabled=on;
+   tiles=on;prior=null;el('tiles').setAttribute('aria-pressed',String(on));
+   el('help').textContent=on?'Turn to compare tiles':'↔ Drag or use arrow keys';
+   el('size').onchange();
+ }
+ function highlight(data){
+   if(!prior)prior=new Uint32Array(192*192);
+   let changed=0;ctx.fillStyle='#75f2cd52';
+   for(let y=-5;y<192;y+=8)for(let x=-10;x<192;x+=16){
+     let hit=false;
+     for(let v=Math.max(y,0);v<Math.min(y+8,192)&&!hit;v++){
+       for(let u=Math.max(x,0);u<Math.min(x+16,192);u++){
+         const k=v*192+u;if(data[k]!==prior[k]){hit=true;break;}
+       }
+     }
+     if(hit){ctx.fillRect(x,y,15,7);changed++;}
+   }
+   prior.set(data);el('help').textContent=changed+' tiles · '+(changed*128).toLocaleString()+' px';
+ }
+ el('tiles').onclick=()=>showTiles(!tiles);
+ const paws=[-1000,-1000],keys=[el('left'),el('right')];
+ function press(i){paws[i]=performance.now();keys[i].classList.add('hit');dirty=true;}
+ keys.forEach((b,i)=>b.onclick=()=>press(i));
+ function turn(on){spin=on;el('spin').setAttribute('aria-pressed',String(on));el('spin').textContent=on?'Pause':'Spin';dirty=true;}
+ function mode(){el('coat').setAttribute('aria-pressed',String(!!(flags&1)));el('mesh').setAttribute('aria-pressed',String(!!(flags&4)));dirty=true;}
+ motion.addEventListener('change',e=>{reduced=e.matches;if(reduced)turn(false);dirty=true;});
+ el('spin').onclick=()=>turn(!spin);el('coat').onclick=()=>{flags^=1;mode()};el('mesh').onclick=()=>{flags^=4;mode()};
+ el('reset').onclick=()=>{showTiles(false);turn(false);yaw=-52;pitch=46;flags=0;mode()};el('size').onchange=()=>{dirty=true;sum=frame=0;delete el('count').dataset.ready};
+ const tilt=v=>Math.min(190,Math.max(-110,v));
+ canvas.onpointerdown=e=>{if(drag)return;turn(false);canvas.setPointerCapture(e.pointerId);drag=[e.pointerId,e.clientX,e.clientY,yaw,pitch]};
+ canvas.onpointermove=e=>{if(drag&&drag[0]===e.pointerId){yaw=drag[3]+(e.clientX-drag[1])*930/canvas.clientWidth;pitch=tilt(drag[4]-(e.clientY-drag[2])*460/canvas.clientWidth);dirty=true}};
+ canvas.onlostpointercapture=()=>drag=null;
+ document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||e.target.matches('textarea,input,select'))return;
+ if(e.target===canvas&&e.key.startsWith('Arrow')){e.preventDefault();turn(false);yaw+=e.key==='ArrowLeft'?-24:e.key==='ArrowRight'?24:0;pitch=tilt(pitch+(e.key==='ArrowUp'?12:e.key==='ArrowDown'?-12:0));return}
+ if(/^Key[A-Z]$/.test(e.code))press('QWERTASDFGZXCVB'.includes(e.code[3])?0:1);
+ });
+ function tick(t){requestAnimationFrame(tick);if(t-previous<31)return;
+ const age=paws.map(v=>Math.max(0,t-v));
+ if(!dirty&&!spin&&reduced&&Math.min(...age)>300&&!keys.some(b=>b.classList.contains('hit')))return;
+ if(spin)yaw+=Math.min(66,t-previous)*.1024;previous=t;dirty=false;cycle=reduced?0:t;
+ const paw=age.map((a,i)=>{if(a>=174)keys[i].classList.remove('hit');return Math.max(0,Math.min(12,Math.ceil((174-a)/10)))});
+ const n=Number(el('size').value);if(canvas.width!==n)canvas.width=canvas.height=n;
+ const pose=[Math.round(yaw),Math.round(pitch),cycle/3,...paw,flags|(cycle%3700>3580?2:0)];
+ const begin=performance.now(),p=wasm.draw(n,...pose);sum+=performance.now()-begin;
+ ctx.putImageData(new ImageData(new Uint8ClampedArray(wasm.memory.buffer,p,n*n*4),n,n),0,0);
+ if(tiles)highlight(new Uint32Array(wasm.memory.buffer,p,n*n));
+ el('angle').textContent='YAW '+Math.round(((yaw%1024+1536)%1024-512)*360/1024)+'°';el('count').textContent=wasm.triangles().toLocaleString()+' triangles';
+ if(!el("count").dataset.ready||frame>=12||reduced){el('work').textContent=wasm.fragments().toLocaleString();el('cost').textContent=(sum/(frame+1)).toFixed(2)+' ms';el("count").dataset.ready="1";frame=sum=0;}else frame++;
+ // A second draw reuses the WASM surfaces, so do it after the main counters and tile comparison.
+ const small=n===192?p:wasm.draw(192,...pose);
+ panel.putImageData(new ImageData(new Uint8ClampedArray(wasm.memory.buffer,small,192*192*4),192,192),0,0);
+ }
+ turn(false);requestAnimationFrame(tick);
+}
+start().catch(()=>el('help').textContent='This page needs a browser with WebAssembly enabled.');
+</script></body></html>

@@ -13,7 +13,7 @@ Nav { display-name = "Nav"; bindings = <
 &kp LA(F4) &kp F1 &kp F2 &kp F3 &kp F4 &kp F5 &kp F6 &kp F7 &kp F8 &kp F9 &kp F10 &kp F11
 &kp TAB &kp Q &kp W &kp E &kp R &kp C_VOL_UP &kp Y &kp UP &kp I &kp O &kp P &kp F12
 &kp LSHFT &kp LEFT &kp DOWN &kp UP &kp RIGHT &kp C_VOL_DN &kp LEFT &kp DOWN &kp RIGHT &kp L &kp SEMI &kp RET
-&kp LCTRL &kp Z &kp X &kp C &kp V &kp B &kp C_MUTE &kp RET &kp C_VOL_DN &kp C_VOL_UP &kp NON_US_BACKSLASH &kp LS(NON_US_BACKSLASH) &kp FSLH &kp RSHFT
+&kp LCTRL &kp Z &kp X &kp C &kp V &kp B &shuniu_switch &kp RET &kp C_VOL_DN &kp C_VOL_UP &kp NON_US_BACKSLASH &kp LS(NON_US_BACKSLASH) &kp FSLH &kp RSHFT
 &trans &trans &mo 1 &trans &kp DEL &kp DEL &kp RALT &kp RGUI
 >; sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>; };
 Symbols { display-name = "Symbols"; bindings = <

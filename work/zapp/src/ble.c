@@ -47,14 +47,8 @@ RING_BUF_DECLARE(passkey_entries, PASSKEY_DIGITS);
 
 #endif /* IS_ENABLED(CONFIG_ZMK_BLE_PASSKEY_ENTRY) */
 
-enum advertising_type {
-    ZMK_ADV_NONE,
-    ZMK_ADV_DIR,
-    ZMK_ADV_CONN,
-} advertising_status;
-
-#define CURR_ADV(adv) (adv << 4)
-
+#include "connections.h"
+static atomic_t host_slot;
 #define ZMK_ADV_CONN_NAME                                                                          \
     BT_LE_ADV_PARAM(BT_LE_ADV_OPT_CONN,  \
                     BT_GAP_ADV_FAST_INT_MIN_2, BT_GAP_ADV_FAST_INT_MAX_2, NULL)
@@ -104,19 +98,22 @@ bool zmk_ble_profile_is_open(uint8_t index) {
     return !bt_addr_le_cmp(&profiles[index].peer, BT_ADDR_LE_ANY);
 }
 
-void set_profile_address(uint8_t index, const bt_addr_le_t *addr) {
+static int set_profile_address(uint8_t index, const bt_addr_le_t *addr) {
     char setting_name[17];
     char addr_str[BT_ADDR_LE_STR_LEN];
 
     bt_addr_le_to_str(addr, addr_str, sizeof(addr_str));
 
-    memcpy(&profiles[index].peer, addr, sizeof(bt_addr_le_t));
+    struct zmk_ble_profile next = {.peer = *addr};
     sprintf(setting_name, "ble/profiles/%d", index);
     LOG_DBG("Setting profile addr for %s to %s", setting_name, addr_str);
 #if IS_ENABLED(CONFIG_SETTINGS)
-    settings_save_one(setting_name, &profiles[index], sizeof(struct zmk_ble_profile));
+    int rc = settings_save_one(setting_name, &next, sizeof(next));
+    if (rc) return rc;
 #endif
+    profiles[index] = next;
     k_work_submit(&raise_profile_changed_event_work);
+    return 0;
 }
 
 bool zmk_ble_active_profile_is_connected(void) {
@@ -143,88 +140,7 @@ bool zmk_ble_profile_is_connected(uint8_t index) {
     return info.state == BT_CONN_STATE_CONNECTED;
 }
 
-#define CHECKED_ADV_STOP()                                                                         \
-    err = bt_le_adv_stop();                                                                        \
-    advertising_status = ZMK_ADV_NONE;                                                             \
-    if (err) {                                                                                     \
-        LOG_ERR("Failed to stop advertising (err %d)", err);                                       \
-        return err;                                                                                \
-    }
-
-#define CHECKED_DIR_ADV()                                                                          \
-    addr = zmk_ble_active_profile_addr();                                                          \
-    conn = bt_conn_lookup_addr_le(BT_ID_DEFAULT, addr);                                            \
-    if (conn != NULL) { /* TODO: Check status of connection */                                     \
-        LOG_DBG("Skipping advertising, profile host is already connected");                        \
-        bt_conn_unref(conn);                                                                       \
-        return 0;                                                                                  \
-    }                                                                                              \
-    err = bt_le_adv_start(BT_LE_ADV_CONN_DIR_LOW_DUTY(addr), zmk_ble_ad, ARRAY_SIZE(zmk_ble_ad),   \
-                          NULL, 0);                                                                \
-    if (err) {                                                                                     \
-        LOG_ERR("Advertising failed to start (err %d)", err);                                      \
-        return err;                                                                                \
-    }                                                                                              \
-    advertising_status = ZMK_ADV_DIR;
-
-#define CHECKED_OPEN_ADV()                                                                         \
-    err = bt_le_adv_start(ZMK_ADV_CONN_NAME, zmk_ble_ad, ARRAY_SIZE(zmk_ble_ad), NULL, 0);         \
-    if (err) {                                                                                     \
-        LOG_ERR("Advertising failed to start (err %d)", err);                                      \
-        return err;                                                                                \
-    }                                                                                              \
-    advertising_status = ZMK_ADV_CONN;
-
-int update_advertising(void) {
-    return 0; // USB-only host for split diagnostics
-    int err = 0;
-    bt_addr_le_t *addr;
-    struct bt_conn *conn;
-    enum advertising_type desired_adv = ZMK_ADV_NONE;
-
-    if (zmk_ble_active_profile_is_open()) {
-        desired_adv = ZMK_ADV_CONN;
-    } else if (!zmk_ble_active_profile_is_connected()) {
-        desired_adv = ZMK_ADV_CONN;
-        // Need to fix directed advertising for privacy centrals. See
-        // https://github.com/zephyrproject-rtos/zephyr/pull/14984 char
-        // addr_str[BT_ADDR_LE_STR_LEN]; bt_addr_le_to_str(zmk_ble_active_profile_addr(), addr_str,
-        // sizeof(addr_str));
-
-        // LOG_DBG("Directed advertising to %s", addr_str);
-        // desired_adv = ZMK_ADV_DIR;
-    }
-    LOG_DBG("advertising from %d to %d", advertising_status, desired_adv);
-
-    switch (desired_adv + CURR_ADV(advertising_status)) {
-    case ZMK_ADV_NONE + CURR_ADV(ZMK_ADV_DIR):
-    case ZMK_ADV_NONE + CURR_ADV(ZMK_ADV_CONN):
-        CHECKED_ADV_STOP();
-        break;
-    case ZMK_ADV_DIR + CURR_ADV(ZMK_ADV_DIR):
-    case ZMK_ADV_DIR + CURR_ADV(ZMK_ADV_CONN):
-        CHECKED_ADV_STOP();
-        CHECKED_DIR_ADV();
-        break;
-    case ZMK_ADV_DIR + CURR_ADV(ZMK_ADV_NONE):
-        CHECKED_DIR_ADV();
-        break;
-    case ZMK_ADV_CONN + CURR_ADV(ZMK_ADV_DIR):
-        CHECKED_ADV_STOP();
-        CHECKED_OPEN_ADV();
-        break;
-    case ZMK_ADV_CONN + CURR_ADV(ZMK_ADV_NONE):
-        CHECKED_OPEN_ADV();
-        break;
-    }
-
-    return 0;
-};
-
-static void update_advertising_callback(struct k_work *work) { update_advertising(); }
-
-K_WORK_DEFINE(update_advertising_work, update_advertising_callback);
-
+// Connections owns all advertising. Profile/keymap changes never start pairing.
 static void clear_profile_bond(uint8_t profile) {
     if (bt_addr_le_cmp(&profiles[profile].peer, BT_ADDR_LE_ANY)) {
         bt_unpair(BT_ID_DEFAULT, &profiles[profile].peer);
@@ -233,13 +149,14 @@ static void clear_profile_bond(uint8_t profile) {
 }
 
 void zmk_ble_clear_bonds(void) {
+    if (atomic_get(&host_slot)) return;
     LOG_DBG("zmk_ble_clear_bonds()");
 
     clear_profile_bond(active_profile);
-    update_advertising();
 };
 
 void zmk_ble_clear_all_bonds(void) {
+    if (atomic_get(&host_slot)) return;
     LOG_DBG("zmk_ble_clear_all_bonds()");
 
     // Unpair all profiles
@@ -249,7 +166,6 @@ void zmk_ble_clear_all_bonds(void) {
 
     // Automatically switch to profile 0
     zmk_ble_prof_select(0);
-    update_advertising();
 };
 
 int zmk_ble_active_profile_index(void) { return active_profile; }
@@ -296,10 +212,9 @@ int zmk_ble_prof_select(uint8_t index) {
         return 0;
     }
 
+    if (atomic_get(&host_slot)) return -EBUSY;
     active_profile = index;
     ble_save_profile();
-
-    update_advertising();
 
     raise_profile_changed_event();
 
@@ -365,16 +280,7 @@ int zmk_ble_set_device_name(char *name) {
         LOG_ERR("Failed to set new device name (err %d)", err);
         return err;
     }
-    if (advertising_status == ZMK_ADV_CONN) {
-        // Stop current advertising so it can restart with new name
-        err = bt_le_adv_stop();
-        advertising_status = ZMK_ADV_NONE;
-        if (err) {
-            LOG_ERR("Failed to stop advertising (err %d)", err);
-            return err;
-        }
-    }
-    return update_advertising();
+    return 0;
 }
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE) && IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
@@ -472,60 +378,19 @@ static bool is_conn_active_profile(const struct bt_conn *conn) {
     return bt_addr_le_cmp(bt_conn_get_dst(conn), &profiles[active_profile].peer) == 0;
 }
 
+#include <zmk/endpoints.h>
+#include "host_link.inc"
+
 static void connected(struct bt_conn *conn, uint8_t err) {
-    char addr[BT_ADDR_LE_STR_LEN];
     struct bt_conn_info info;
-    LOG_DBG("Connected thread: %p", k_current_get());
-
-    bt_conn_get_info(conn, &info);
-
-    if (info.role != BT_CONN_ROLE_PERIPHERAL) {
-        LOG_DBG("SKIPPING FOR ROLE %d", info.role);
-        return;
-    }
-
-    bt_addr_le_to_str(bt_conn_get_dst(conn), addr, sizeof(addr));
-    advertising_status = ZMK_ADV_NONE;
-
-    if (err) {
-        LOG_WRN("Failed to connect to %s (%u)", addr, err);
-        update_advertising();
-        return;
-    }
-
-    LOG_DBG("Connected %s", addr);
-
-    update_advertising();
-
-    if (is_conn_active_profile(conn)) {
-        LOG_DBG("Active profile connected");
-        k_work_submit(&raise_profile_changed_event_work);
+    if (!bt_conn_get_info(conn, &info) && info.role == BT_CONN_ROLE_PERIPHERAL) {
+        if (err) atomic_cas(&host_phase, HOST_SEARCH, HOST_FAILED);
+        else host_connected(conn);
     }
 }
 
 static void disconnected(struct bt_conn *conn, uint8_t reason) {
-    char addr[BT_ADDR_LE_STR_LEN];
-    struct bt_conn_info info;
-
-    bt_addr_le_to_str(bt_conn_get_dst(conn), addr, sizeof(addr));
-
-    LOG_DBG("Disconnected from %s (reason 0x%02x)", addr, reason);
-
-    bt_conn_get_info(conn, &info);
-
-    if (info.role != BT_CONN_ROLE_PERIPHERAL) {
-        LOG_DBG("SKIPPING FOR ROLE %d", info.role);
-        return;
-    }
-
-    // We need to do this in a work callback, otherwise the advertising update will still see the
-    // connection for a profile as active, and not start advertising yet.
-    k_work_submit(&update_advertising_work);
-
-    if (is_conn_active_profile(conn)) {
-        LOG_DBG("Active profile disconnected");
-        k_work_submit(&raise_profile_changed_event_work);
-    }
+    host_disconnected(conn);
 }
 
 static void security_changed(struct bt_conn *conn, bt_security_t level, enum bt_security_err err) {
@@ -536,7 +401,8 @@ static void security_changed(struct bt_conn *conn, bt_security_t level, enum bt_
     if (!err) {
         LOG_DBG("Security changed: %s level %u", addr, level);
     } else {
-        LOG_ERR("Security failed: %s level %u err %d", addr, level, err);
+        host_failed(conn);
+        LOG_ERR("Security failed: level %u err %d", level, err);
     }
 }
 
@@ -597,52 +463,27 @@ static void auth_cancel(struct bt_conn *conn) {
     LOG_DBG("Pairing cancelled: %s", addr);
 }
 
-static bool pairing_allowed_for_current_profile(struct bt_conn *conn) {
-    return zmk_ble_active_profile_is_open() ||
-           (IS_ENABLED(CONFIG_BT_SMP_ALLOW_UNAUTH_OVERWRITE) &&
-            bt_addr_le_cmp(zmk_ble_active_profile_addr(), bt_conn_get_dst(conn)) == 0);
-}
-
+// Only the per-host overlay may accept pairing in the peripheral role.
 static enum bt_security_err auth_pairing_accept(struct bt_conn *conn,
                                                 const struct bt_conn_pairing_feat *const feat) {
     struct bt_conn_info info;
-    bt_conn_get_info(conn, &info);
-
-    LOG_DBG("role %d, open? %s", info.role, zmk_ble_active_profile_is_open() ? "yes" : "no");
-    if (info.role == BT_CONN_ROLE_PERIPHERAL && !pairing_allowed_for_current_profile(conn)) {
-        LOG_WRN("Rejecting pairing request to taken profile %d", active_profile);
+    if (bt_conn_get_info(conn, &info) || info.role != BT_CONN_ROLE_CENTRAL)
         return BT_SECURITY_ERR_PAIR_NOT_ALLOWED;
-    }
-
     return BT_SECURITY_ERR_SUCCESS;
-};
+}
 
 static void auth_pairing_complete(struct bt_conn *conn, bool bonded) {
     struct bt_conn_info info;
-    char addr[BT_ADDR_LE_STR_LEN];
-    const bt_addr_le_t *dst = bt_conn_get_dst(conn);
-
-    bt_addr_le_to_str(dst, addr, sizeof(addr));
-    bt_conn_get_info(conn, &info);
-
+    if (bt_conn_get_info(conn, &info)) return;
     if (info.role == BT_CONN_ROLE_CENTRAL && bonded) {
         extern void verify_receiver_bonds(void);
         verify_receiver_bonds();
-    }
-    if (info.role != BT_CONN_ROLE_PERIPHERAL) {
-        LOG_DBG("SKIPPING FOR ROLE %d", info.role);
-        return;
-    }
+    } else if (info.role == BT_CONN_ROLE_PERIPHERAL) host_paired(conn, bonded);
+}
 
-    if (!pairing_allowed_for_current_profile(conn)) {
-        LOG_ERR("Pairing completed but current profile is not open: %s", addr);
-        bt_unpair(BT_ID_DEFAULT, dst);
-        return;
-    }
-
-    set_profile_address(active_profile, dst);
-    update_advertising();
-};
+static void host_pair_failed(struct bt_conn *conn, enum bt_security_err reason) {
+    host_failed(conn);
+}
 
 static struct bt_conn_auth_cb zmk_ble_auth_cb_display = {
     .pairing_accept = auth_pairing_accept,
@@ -656,6 +497,7 @@ static struct bt_conn_auth_cb zmk_ble_auth_cb_display = {
 
 static struct bt_conn_auth_info_cb zmk_ble_auth_info_cb_display = {
     .pairing_complete = auth_pairing_complete,
+    .pairing_failed = host_pair_failed,
 };
 
 static void zmk_ble_ready(int err) {
@@ -665,7 +507,6 @@ static void zmk_ble_ready(int err) {
         return;
     }
 
-    update_advertising();
 }
 
 static int zmk_ble_complete_startup(void) {
@@ -699,9 +540,11 @@ static int zmk_ble_complete_startup(void) {
 
 #endif // IS_ENABLED(CONFIG_ZMK_BLE_CLEAR_BONDS_ON_START)
 
+    if (active_profile >= ZMK_BLE_PROFILE_COUNT) active_profile = 0;
     bt_conn_cb_register(&conn_callbacks);
-    bt_conn_auth_cb_register(&zmk_ble_auth_cb_display);
-    bt_conn_auth_info_cb_register(&zmk_ble_auth_info_cb_display);
+    if (!bt_conn_auth_cb_register(&zmk_ble_auth_cb_display) &&
+        !bt_conn_auth_info_cb_register(&zmk_ble_auth_info_cb_display))
+        atomic_set(&host_enabled, 1);
 
     zmk_ble_ready(0);
 

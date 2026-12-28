@@ -1,0 +1,3 @@
+&dma { status = "okay"; };
+/* Reserve the last GDMA transmit channel for the direct SPI3 writer. */
+&spi3 { dmas = <&dma 9>; dma-names = "tx"; };

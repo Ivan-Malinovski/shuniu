@@ -7,10 +7,21 @@
  */
 
 / {
+    behaviors {
+        shuniu_switch: shuniu_switch {
+            compatible = "zmk,behavior-shuniu-switch";
+            #binding-cells = <0>;
+        };
+        shuniu_timer: shuniu_timer {
+            compatible = "zmk,behavior-shuniu-timer";
+            #binding-cells = <0>;
+        };
+    };
+
 	hid_dev_0: hid_dev_0 {
 		compatible = "zephyr,hid-device";
 		label = "HID0";
-		protocol-code = "none";
+		protocol-code = "keyboard";
 		in-report-size = <64>;
 		in-polling-period-us = <1000>;
 	};

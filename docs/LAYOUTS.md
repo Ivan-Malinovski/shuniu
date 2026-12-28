@@ -37,6 +37,10 @@ Without an argument, `central.sh` selects the original Lily58 configuration. It 
 
 For other layouts, replace the name with row counts: `"layout":[6,6,6,[3,2]]`. Each row lists left keys first, then right keys. The last row in this example has three left keys and two right keys. The profile does not reorder bindings.
 
+## Optional timer key
+
+In the keymap used to build the **receiver**, replace one existing binding with `&shuniu_timer` (no arguments). Each press starts the last timer, pauses the current phase or resumes it, just like holding the [Home clock](CLI.md#timer-and-pomodoro). The binding is defined by the Shuniu receiver overlay, not stock ZMK. Keep it out of builds for the halves. No default key is reassigned.
+
 ## Check the result
 
 - Use 1–32 enabled layers. Each layer must have one binding per position, up to 128. Use `&none` for gaps.

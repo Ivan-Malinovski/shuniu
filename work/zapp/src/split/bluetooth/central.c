@@ -37,7 +37,6 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 atomic_t radio_init = ATOMIC_INIT(999), scan_error, link_error, scan_stage, left_rssi, left_attempts, first_drop;
 static int start_scanning(void);
-#include <zmk/usb.h>
 static void scan_later(struct k_work *w) { start_scanning(); }
 static K_WORK_DELAYABLE_DEFINE(scan_retry, scan_later);
 
@@ -1188,11 +1187,8 @@ static int start_scanning(void) {
         return 0;
     }
 
-    if (!zmk_usb_is_hid_ready()) {
-        atomic_set(&scan_stage, 1);
-        k_work_reschedule(&scan_retry, K_MSEC(500));
-        return 0;
-    }
+    // Split input must start and recover even on power-only USB. Host
+    // selection is independent; ble.c already bounds the enumeration wait.
     // Use the two configured identities. Alternate attempts if one side is offline.
     static unsigned next = 1;
     unsigned connected = 0;
@@ -1289,6 +1285,8 @@ static void split_central_connected(struct bt_conn *conn, uint8_t conn_err) {
 }
 
 static void split_central_disconnected(struct bt_conn *conn, uint8_t reason) {
+    // Host disconnection is not a half drop or a split battery event.
+    if (peripheral_slot_index_for_conn(conn) < 0) return;
     char addr[BT_ADDR_LE_STR_LEN];
     int err;
 
