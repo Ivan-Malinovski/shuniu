@@ -851,6 +851,8 @@ static void panel(void *a, void *b, void *c) {
       atomic_set(&activity, k_uptime_get_32());
       idle = 0;
     }
+    bool expired = settings_expire(k_uptime_get_32(),
+        finger_down || was_down || i >= 0 || open || request || show || pet || rotation, link.phase);
     bool keep_timer = !supply.portable && idle_display && (timer_prefs.flags & FT_AMBIENT) && countdown.deadline;
     bool screen_off = !keep_timer && sleep_ms && idle >= sleep_ms;
     if (!finger_down && (screen_off || (idle_display && idle >= ambient_delay(sleep_ms)))) {
@@ -880,7 +882,7 @@ static void panel(void *a, void *b, void *c) {
       panel_wait(quiet ? standby_ms(touch_irq, countdown.deadline, k_uptime_get()) : 16);
       continue;
     }
-    if (ambient) {
+    if (ambient || expired) {
       ambient = blanked = false;
       if (menu) draw_menu(0);
       else redraw(touch);

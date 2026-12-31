@@ -57,7 +57,10 @@ static void preview_menu_checks(uint8_t *prior, uint8_t *out) {
   for (unsigned elapsed = 0; elapsed <= 40; ++elapsed)
     assert(elapsed + menu_coast_wait(elapsed) == MAX(17u, elapsed + 1));
   for (turn = 0; turn < 4; turn++) {
-    menu = 1;
+    // Each rotation replays the same timeline; rewind before opening Settings.
+    menu = 0;
+    sim_frame(5000, prior);
+    sim_input('s', 0, 0);
     category_scroll = prefs.still = 0;
     for (int pos = 0; pos <= scroll_limit(); pos += 13) {
       scroll_to(pos);
@@ -321,6 +324,50 @@ static void preview_theme_checks(void) {
   aa_mode = AA_AUTO;
   puts("Themes: anti-alias toggle, saved state, picker, fallback, clock, timer, motion, partial Settings and NOIR inversions passed");
 }
+static void preview_settings_expiry(uint8_t *out) {
+  turn = 0;
+  menu = category_scroll = 0;
+  ambient = false;
+  page = PAGE_TYPING;
+  tray = true;
+  sim_frame(0, out);
+  sim_input('s', 0, 0);
+  sim_frame(59999, out);
+  assert(menu == 1);
+  sim_input(0, 100, 72);
+  sim_frame(120000, out); // A held contact never expires.
+  assert(menu == 1);
+  sim_input(2, 100, 72);
+  assert(menu == DISPLAY_MENU);
+  sim_frame(179999, out);
+  sim_input('z', 0, 0); // Keyboard activity is not a Settings interaction.
+  assert(menu == DISPLAY_MENU);
+  sim_frame(180000, out);
+  assert(!menu && page == PAGE_HOME && !tray && !menu_animating());
+  page = PAGE_TYPING;
+  sim_frame(260000, out);
+  assert(page == PAGE_TYPING); // Ordinary pages don't time out.
+  sim_input('s', 0, 0);
+  sim_input('a', 0, 0);
+  sim_frame(320000, out);
+  assert(ambient && !menu && page == PAGE_HOME);
+  sim_input('a', 0, 0);
+  menu = CONNECTIONS_MENU;
+  assert(!settings_expire(400000, false, HOST_PIN));
+  editing_slot = 0;
+  strcpy(draft, connection_names.name[0][0] ? "" : "A");
+  assert(!settings_expire(500000, false, HOST_READY));
+  editing_slot = -1;
+  assert(settings_expire(560000, false, HOST_READY));
+  menu = TIMER_PANEL;
+  assert(!settings_expire(700000, false, HOST_IDLE));
+  menu = TIMER_SETTINGS;
+  uint32_t start = UINT32_MAX - 1000;
+  assert(!settings_expire(start, true, HOST_IDLE));
+  assert(!settings_expire(start + 59999, false, HOST_IDLE));
+  assert(settings_expire(start + 60000, false, HOST_IDLE));
+  puts("Settings timeout: touch, typing, idle clock, pairing, rename, timer and rollover passed");
+}
 // Exercise the interactive event path as well as deterministic frame exports.
 static void preview_checks(void) {
   static uint8_t prior[SIM_PIXELS * 3], out[SIM_PIXELS * 3];
@@ -532,6 +579,7 @@ static void preview_checks(void) {
   preview_scroll_checks();
   preview_orbit_checks(prior, out);
   preview_theme_checks();
+  preview_settings_expiry(out);
   printf("Preview: %u landscapes, %u sunset colours; swipe and tap checks "
          "passed\n",
          scenes, colors);

@@ -685,6 +685,29 @@ static void draw_menu(int dx) {
   draw_menu_content(dx);
   recording_tiles = false;
 }
+// Keyboard traffic keeps the panel awake, not the Settings session. Keep
+// counting behind the idle clock so expiry never needs to wake the LCD.
+enum { SETTINGS_IDLE_MS = 60000 };
+static uint32_t settings_last_input;
+static bool settings_expire(uint32_t now_ms, bool interacting, enum host_phase phase) {
+  if (!menu || menu == TIMER_PANEL || interacting ||
+      (menu == CONNECTIONS_MENU && (host_pending(phase) ||
+        (editing_slot >= 0 && strcmp(draft, connection_names.name[editing_slot]))))) {
+    settings_last_input = now_ms;
+    return false;
+  }
+  if (now_ms - settings_last_input < SETTINGS_IDLE_MS) return false;
+  menu_interrupt();
+  if (menu == CONNECTIONS_MENU) {
+    editing_slot = -1;
+    pin_clear();
+    host_tick(false);
+  }
+  menu = 0;
+  page = PAGE_HOME;
+  tray = false;
+  return true;
+}
 static void menu_action(int i) {
   if (i == 20) {
     if (menu == CONNECTIONS_MENU && editing_slot >= 0) { editing_slot = -1; return; }

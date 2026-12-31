@@ -57,7 +57,7 @@ Linux x86-64, a Lily58 peripheral pair and the board above. No other receiver mo
 
 [View the new Settings layout and rotation controls](docs/RELEASE-NOTES.md#settings)
 
-- Swipe between Home, Agents, Layers, Typing, System and Touchpad. Tap the cog to adjust brightness, sleep, theme, rotation choices, animations and page visibility.
+- Swipe between Home, Agents, Layers, Typing, System and Touchpad. Tap the cog to adjust brightness, sleep, theme, rotation choices, animations and page visibility. Settings returns to Home after a minute without a screen touch, even if you keep typing.
 - Three-finger tap to jump to the touchpad. Tap **EXIT** to return. The host handles multitouch gestures. Tap the speed indicator to change gain.
 - Swipe up for playback, mute and volume controls; swipe down to hide them. On Typing, each paw taps the matching keyboard half.
 - Tap **USB / BT** or press **Nav + Mute** (default Lily58) to switch keyboard and touchpad together. Hold the badge for [Connections and local names](docs/CONNECTIONS.md#quick-switch-and-local-names), or double-tap for brightness. Rotation is under **Settings → Display → Rotation**.

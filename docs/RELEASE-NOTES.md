@@ -23,7 +23,7 @@ Explore the Hearth dashboard, swipe between pages, and try the Typing view. Shun
 
 ## Settings
 
-Tap the cog, scroll vertically and tap a category. Swipe right to go back or close Settings. **Display → Screen Off** controls the screen; **Power → Half Power → Adaptive → Deep Sleep** controls compatible V2 halves. **Status → Stats for Nerds** opens detailed diagnostics.
+Tap the cog, scroll vertically and tap a category. Swipe right to go back or close Settings. After 60 seconds without touch, Settings returns to Home. Typing does not restart this timer. Pairing and unsaved connection names suspend it, and the standalone timer panel is unaffected. If the idle clock or blank screen is already active, the return happens in the background without waking the display. **Display → Screen Off** controls the screen; **Power → Half Power → Adaptive → Deep Sleep** controls compatible V2 halves. **Status → Stats for Nerds** opens detailed diagnostics.
 
 ![Settings category list](previews/settings.png) ![Available display rotations](previews/rotation.png)
 

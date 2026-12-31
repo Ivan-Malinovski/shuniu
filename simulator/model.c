@@ -1067,7 +1067,7 @@ void sim_init(void) {
 int sim_width(void) { return PANEL_W; }
 static unsigned slide;
 static int direction;
-static bool badge_down;
+static bool badge_down, sim_touch_down;
 static uint32_t badge_started;
 static void sim_badge(int action) {
   if (badge_update(action, badge_down, now)) {
@@ -1077,6 +1077,9 @@ static void sim_badge(int action) {
 }
 void sim_input(int key, int x, int y) {
   bool release = key == 2;
+  if (key == 0 || release) sim_touch_down = !release;
+  if (key <= 2 || key == 's' || key == 'k' || key == '>' || key == '<' || key == 'r')
+    settings_last_input = now;
   if (preview && menu && key == 0) menu_contact_begin();
   else if (preview && menu && key > 2) menu_interrupt();
   if (key == 0) {
@@ -1279,6 +1282,7 @@ void sim_frame(uint32_t time, uint8_t *dst) {
     return;
   }
   if (badge.pending) sim_badge(-1);
+  if (settings_expire(now, sim_touch_down, sim_host.phase) && !ambient) paint();
   if (preview) swipe_tick();
   if (preview && menu && !ambient) {
     if (menu_motion_tick()) paint();
